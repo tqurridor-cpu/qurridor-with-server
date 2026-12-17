@@ -147,7 +147,7 @@
         allow = 0;                                      // block further clicks in the game
         resign.style.display = "none";                  // hide the resign button
         rules.style.display = "none";                   // hide the rules/menu button
-        del.classList = "win";                          // show the big result box
+        del.className = "win";                          // show the big result box
         del.style.display = "block";
         del.innerHTML = (iLost ? "you lost!" : "your opponent left - you win!") + " <br /> <br /> click to leave";
         if (!iLost) { vso += 100; setVso(); }           // the winner gets 100 coins
@@ -163,7 +163,7 @@
         if (e.t === "resign" || e.t === "left") { if (!QO.over) applyResign(e.side); return; }   // opponent quit
         if (e.t !== "move" && e.t !== "wall") return;   // ignore other kinds of events
         if (QO.over) return;                            // match already finished
-        if (del.classList == "wce") del.style.display = "none";   // hide a leftover "illegal move" box
+        if (del.className == "wce") del.style.display = "none";   // hide a leftover "illegal move" box
         allow = 1;                                      // make sure the game accepts clicks
         if (tor % 2 !== e.side) { desync("turn mismatch"); return; }   // the action came from the wrong side
         var before = tor, a = wina, b = winb;
@@ -215,7 +215,7 @@
         onlineNames = [res.host, res.guest];            // makes qurridor.js show the usernames in the score boxes
         iscomputerplaying = 0;                          // no computer opponent online
         panel.style.display = "none";                   // hide the lobby box
-        if (del.classList == "wce") del.classList = "sbut";   // clear a leftover "illegal move" box
+        if (del.className == "wce") del.className = "sbut";   // clear a leftover "illegal move" box
         BuildGame();                                    // build a fresh board
         refreshNames();                                 // update the name labels
         _game();                                        // start the game (original function)
