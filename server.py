@@ -99,6 +99,10 @@ def init_db():
             played_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_games_user ON games(user_id, id DESC);
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
         """)
         have = {r["name"] for r in c.execute("PRAGMA table_info(games)")}   # add the replay columns to an older database
         for col, typ in HISTORY_COLS.items():
@@ -123,6 +127,14 @@ def load_data(c, uid):
         return {"vso": 1000, "unlocks": [False] * 5, "hank": False, "skin": 0, "games": games}
     return {"vso": r["vso"], "unlocks": json.loads(r["unlocks"]), "hank": bool(r["hank"]),
             "skin": r["skin"], "games": games}
+
+
+ADMIN_NAME = "tapy1tap"   # the one admin account (compared case-insensitively)
+
+
+def registration_open(c):
+    r = c.execute("SELECT value FROM settings WHERE key='registration_open'").fetchone()
+    return r is None or r["value"] == "1"
 
 
 def clamp(v, lo, hi):
@@ -232,6 +244,7 @@ class Handler(BaseHTTPRequestHandler):
             fn = {"register": self.a_register, "login": self.a_login, "logout": self.a_logout,
                   "me": self.a_me, "save": self.a_save, "game": self.a_game,
                   "history": self.a_history, "history_delete": self.a_history_delete,
+                  "admin_data": self.a_admin_data, "admin_registration": self.a_admin_registration,
                   "room_create": self.a_room_create, "room_join": self.a_room_join,
                   "room_poll": self.a_room_poll, "room_mine": self.a_room_mine,
                   "room_send": self.a_room_send, "room_leave": self.a_room_leave}.get(action)
@@ -252,6 +265,8 @@ class Handler(BaseHTTPRequestHandler):
         h = hash_pw(pw, salt)
         try:
             with db() as c:
+                if not registration_open(c):
+                    return self.fail(403, "Account creation is currently closed")
                 cur = c.execute("INSERT INTO users(username, pw_hash, salt) VALUES(?,?,?)", (user, h, salt))
                 uid = cur.lastrowid
                 c.execute("INSERT INTO player_data(user_id) VALUES(?)", (uid,))
@@ -386,6 +401,45 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 c.execute("DELETE FROM games WHERE user_id=? AND id=?", (row["id"], clamp(req.get("id"), 0, 2**31)))
         self.send_json(200, {"ok": True})
+
+    # ---------- admin (only the account tAPY1TAP, checked from the login session on the server) ----------
+    def require_admin(self):
+        user = self.current_user()
+        if not user or user.lower() != ADMIN_NAME:
+            self.fail(403, "Admins only")
+            return None
+        return user
+
+    def a_admin_data(self, req):
+        """Registration switch, top-10 leaderboard (most wins) and the last 100 games of every account."""
+        if not self.require_admin():
+            return
+        with db() as c:
+            leaderboard = [{"username": r["username"], "wins": r["wins"], "games": r["total"]} for r in c.execute(
+                "SELECT u.username, SUM(g.result='win') AS wins, COUNT(g.id) AS total "
+                "FROM users u JOIN games g ON g.user_id=u.id "
+                "GROUP BY u.id HAVING wins > 0 ORDER BY wins DESC, total ASC, u.username LIMIT 10")]
+            accounts = []
+            for u in c.execute("SELECT id, username, created_at FROM users ORDER BY username COLLATE NOCASE"):
+                rows = c.execute("SELECT result, moves, played_at, mode, level, p1, p2 FROM games "
+                                 "WHERE user_id=? ORDER BY id DESC LIMIT 100", (u["id"],)).fetchall()
+                accounts.append({"username": u["username"], "created": u["created_at"],
+                                 "games": [{"result": r["result"], "moves": r["moves"], "at": r["played_at"],
+                                            "mode": r["mode"], "level": r["level"],
+                                            "p1": r["p1"], "p2": r["p2"]} for r in rows]})
+            is_open = registration_open(c)
+        self.send_json(200, {"ok": True, "registrationOpen": is_open,
+                             "leaderboard": leaderboard, "accounts": accounts})
+
+    def a_admin_registration(self, req):
+        """{"open": true/false}: allow or deny the creation of new accounts."""
+        if not self.require_admin():
+            return
+        value = "1" if req.get("open") is True else "0"
+        with db() as c:
+            c.execute("INSERT INTO settings(key, value) VALUES('registration_open', ?) "
+                      "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (value,))
+        self.send_json(200, {"ok": True, "registrationOpen": value == "1"})
 
     # ---------- online rooms ----------
     def room_and_side(self, req):
