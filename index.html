@@ -58,7 +58,6 @@
             width: 250px;
             height: 250px;
             margin-left: 700px;
-            background-image: url(eeskin.jepg.webp);
             background-size: cover;
         }
 
@@ -71,7 +70,6 @@
             width: 250px;
             height: 250px;
             margin-left: 1300px;
-            background-image: url(playera-pawns.jpeg);
             background-size: cover;
         }
 
@@ -84,7 +82,6 @@
             width: 250px;
             height: 250px;
             margin-left: 1000px;
-            background-image: url(player-pawngreens.jpeg);
             background-size: cover;
         }
 
@@ -97,7 +94,6 @@
             width: 250px;
             height: 250px;
             margin-left: 700px;
-            background-image: url(pawnas.png);
             background-size: cover;
         }
 
@@ -110,7 +106,6 @@
             width: 250px;
             height: 250px;
             margin-left: 400px;
-            background-image: url(pawns.png);
             background-size: cover;
         }
 
@@ -123,7 +118,6 @@
             width: 250px;
             height: 250px;
             margin-left: 100px;
-            background-image: url(pawnb.png);
             background-size: cover;
         }
 
@@ -546,40 +540,50 @@
             background-size: 110%;
         }
 
-        .playeras6 {
-            background-image: url(eeskin.jepg.webp);
-            background-size: cover;
-        }
 
-        .playeras5 {
-            background-image: url(playera-pawn.jpeg);
-            background-size: cover;
-        }
-
-        .playeras4 {
-            background-image: url(player-pawngreen.jpeg);
-            background-size: cover;
-        }
-
-        .playeras3 {
-            background-image: url(pawna.png);
-            background-size: cover;
-        }
-
-        .playeras2 {
-            background-image: url(pawn.png);
-            background-size: cover;
-        }
-
-        .playeras1 {
-            background-image: url(pawnb.png);
-            background-size: cover;
-        }
-
+        /* ============ CSS CHECKER-DISK SKINS ============
+           Flat, round checkers pieces with a beveled edge (not pawn-shaped). */
+        .s1, .s2, .s3, .s4, .s5, .s6,
+        .playeras1, .playeras2, .playeras3, .playeras4, .playeras5, .playeras6,
         .playerb {
-            background-image: url(playerb-pawn.jpg);
-            background-size: cover;
+            background-size: auto;
+            border-radius: 50% !important;
+            box-sizing: border-box;
+            border: 4px solid rgba(0, 0, 0, 0.42) !important;
+            box-shadow:
+                inset 0 2px 1px rgba(255,255,255,0.55),
+                inset 0 -3px 2px rgba(0,0,0,0.30),
+                0 2px 3px rgba(0,0,0,0.38);
         }
+
+        /* Each disk has a darker outer rim and a mostly flat colored face. */
+        .s1, .playeras1 { background: linear-gradient(180deg, blue 0%, blue 48%,blue 100%) !important; }
+        .s2, .playeras2 { background: linear-gradient(180deg, green 0%, green 48%, green 100%) !important; }
+        .s3, .playeras3 { background: linear-gradient(180deg, yellow 0%, yellow 48%, yellow 100%) !important; }
+        .s4, .playeras4 { background: linear-gradient(180deg, orange 0%, orange 48%, orange 100%) !important; }
+        .s5, .playeras5 { background: linear-gradient(180deg, purple 0%, purple 48%, pink 100%) !important; }
+        .s6, .playeras6 { background: linear-gradient(180deg, white 0%, gray 48%, gray 100%) !important; }
+
+        /* Player B uses the same blue disk style as skin 1. */
+        .playerb {
+            background: linear-gradient(180deg, red 0%, red 48%, red 100%) !important;
+        }
+
+        /* Keep board pieces circular and slightly inset inside each square. */
+        .board button.playeras1,
+        .board button.playeras2,
+        .board button.playeras3,
+        .board button.playeras4,
+        .board button.playeras5,
+        .board button.playeras6,
+        .board button.playerb {
+            width: 82% !important;
+            height: 82% !important;
+            margin: 9% !important;
+            border-radius: 50% !important;
+            border-width: 4px !important;
+        }
+
     </style>
     <meta charset="utf-8" />
     <!-- Without this line a phone lays the page out as if the screen were 980px wide, then shrinks it and makes the text bigger,
@@ -691,25 +695,25 @@
         Turn your phone sideways to play
     </div>
     <script>
-        // Zoom the whole page out when the screen is smaller than the size the game was drawn for (1680 x 1000), so it all fits.
-        // It never zooms in past 100%.
-        function fitScreen() {
-            // On a phone innerWidth grows to fit the wide page, so use the real screen size from visualViewport when there is one.
-            var vv = window.visualViewport;
-            var w = vv ? vv.width * vv.scale : window.innerWidth;
-            var h = vv ? vv.height * vv.scale : window.innerHeight;
-            var z = Math.min(1, w / 1680, h / 1000);
-            document.documentElement.style.zoom = z;
-            // The board: pick the square size (--t) and gap size (--g) so that on the real screen they are WHOLE pixels
-            // (a 72px square at zoom 0.857 would be 61.7px and the edges would look jagged).
-            var k = z * (window.devicePixelRatio || 1);          // css px -> screen pixels
-            var t = Math.max(1, Math.round(72 * k)), g = Math.max(1, Math.round(19 * k));
-            document.documentElement.style.setProperty("--t", (t / k) + "px");
-            document.documentElement.style.setProperty("--g", (g / k) + "px");
-        }
-        window.addEventListener("resize", fitScreen);
-        if (window.visualViewport) window.visualViewport.addEventListener("resize", fitScreen);
-        fitScreen();
+                // Zoom the whole page out when the screen is smaller than the size the game was drawn for (1680 x 1000), so it all fits.
+                // It never zooms in past 100%.
+                function fitScreen() {
+                    // On a phone innerWidth grows to fit the wide page, so use the real screen size from visualViewport when there is one.
+                    var vv = window.visualViewport;
+                    var w = vv ? vv.width * vv.scale : window.innerWidth;
+                    var h = vv ? vv.height * vv.scale : window.innerHeight;
+                    var z = Math.min(1, w / 1680, h / 1000);
+                    document.documentElement.style.zoom = z;
+                    // The board: pick the square size (--t) and gap size (--g) so that on the real screen they are WHOLE pixels
+                    // (a 72px square at zoom 0.857 would be 61.7px and the edges would look jagged).
+                    var k = z * (window.devicePixelRatio || 1);          // css px -> screen pixels
+                    var t = Math.max(1, Math.round(72 * k)), g = Math.max(1, Math.round(19 * k));
+                    document.documentElement.style.setProperty("--t", (t / k) + "px");
+                    document.documentElement.style.setProperty("--g", (g / k) + "px");
+                }
+                window.addEventListener("resize", fitScreen);
+                if (window.visualViewport) window.visualViewport.addEventListener("resize", fitScreen);
+                fitScreen();
     </script>
     <script src="qurridorS.js"></script>
     <script src="auth.js"></script>
