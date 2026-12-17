@@ -67,7 +67,7 @@ BuildGame()
 games.style.display = "none"
 function game() {
     allow = 1
-    if (del.classList == "wce") {
+    if (del.className == "wce") {
         del.style.display = "none"
     }
     else {
@@ -75,12 +75,12 @@ function game() {
         scorea.innerHTML = wina
         scoreb.innerHTML = winb
         document.getElementById("resign").style.display = "block"
-        games.classList = "game"
+        games.className = "game"
         games.style.display = "block"
         scorea.style.display = "block"
         scoreb.style.display = "block"
-        scorea.classList = "scorea"
-        scoreb.classList = "scoreb"
+        scorea.className = "scorea"
+        scoreb.className = "scoreb"
         shop.style.display = "none"
         ff.style.display = "none"
         pa.style.display = "none"
@@ -92,7 +92,7 @@ function game() {
         title.style.display = "none"
         settingsBtn.style.display = "none"
         settings.style.display = "none"
-        rules.classList = "bmm"
+        rules.className = "bmm"
         rules.style.display = "block"
         rules.innerHTML = ""
         if (del.style.display == "block") {
@@ -147,7 +147,7 @@ function move(p) {
                     rules.style.display = "none"
                     del.innerHTML = "you lost! <br /> <br /> click for the main menu"
                     del.style.display = "block"
-                    del.classList = "win"
+                    del.className = "win"
                     allow = 0
                     arr[fp][sp] = tidsp
                 }
@@ -170,7 +170,7 @@ function move(p) {
                     rules.style.display = "none"
                     del.innerHTML = "you lost! <br /> <br /> click for the main menu"
                     del.style.display = "block"
-                    del.classList = "win"
+                    del.className = "win"
                     allow = 0
                     arr[fp][sp] = tidsp
                 }
@@ -217,7 +217,7 @@ function move(p) {
                         rules.style.display = "none"
                         del.innerHTML = "you lost! <br /> <br /> click for the main menu"
                         del.style.display = "block"
-                        del.classList = "win"
+                        del.className = "win"
                         allow = 0
                         arr[fp][sp] = tidsp
                     }
@@ -275,7 +275,7 @@ function move(p) {
                     resign.style.display = "none"
                     del.innerHTML = "you lost! <br /> <br /> click for the main menu"
                     del.style.display = "block"
-                    del.classList = "win"
+                    del.className = "win"
                     allow = 0
                     arr[fp][sp] = tidsp
                 }
@@ -358,7 +358,7 @@ function move(p) {
                     wina++
                     del.innerHTML = "you win! <br /> <br /> click for the main menu"
                     del.style.display = "block"
-                    del.classList = "win"
+                    del.className = "win"
                     allow = 0
                     arr[fp][sp] = tidsp
                 }
@@ -381,7 +381,7 @@ function move(p) {
                     wina++
                     del.innerHTML = "you win! <br /> <br /> click for the main menu"
                     del.style.display = "block"
-                    del.classList = "win"
+                    del.className = "win"
                     allow = 0
                     arr[fp][sp] = tidsp
                 }
@@ -415,7 +415,7 @@ function move(p) {
                         wina++
                         del.innerHTML = "you win! <br /> <br /> click for the main menu"
                         del.style.display = "block"
-                        del.classList = "win"
+                        del.className = "win"
                         allow = 0
                     }
                 }
@@ -470,7 +470,7 @@ function move(p) {
                     vso += 100
                     del.innerHTML = "you win! <br /> <br /> click for the main menu"
                     del.style.display = "block"
-                    del.classList = "win"
+                    del.className = "win"
                     allow = 0
                     arr[fp][sp] = tidsp
                 }
@@ -583,7 +583,7 @@ function wallf(wl) {
                 arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
             }
             else {
-                del.classList = "wce"
+                del.className = "wce"
                 del.innerHTML = "illegal move"
                 del.style.display = "block"
                 allow = 0
@@ -653,7 +653,7 @@ function wallf(wl) {
                 }
                 else {
                     del.style.display = "block"
-                    del.classList = "wce"
+                    del.className = "wce"
                     del.innerHTML = "illegal move"
                     del.style.display = "block"
                     allow = 0
@@ -685,17 +685,17 @@ function wallf(wl) {
 
 function BMM() {
     text = ""
-    if (rules.classList == "bmm") {
+    if (rules.className == "bmm") {
         if (allow == 1) {
             del.style.display = "block"
-            del.classList = "sbut"
+            del.className = "sbut"
             del.innerHTML = "start a game:"
             document.getElementById("resign").style.display = "none"
             scorea.style.display = "none"
             scoreb.style.display = "none"
             games.innerHTML = text
             games.style.display = "none"
-            rules.classList = "rules"
+            rules.className = "rules"
             title.style.display = "block"
             shop.style.display = "block"
             pa.style.display = "none"
@@ -714,21 +714,21 @@ function BMM() {
     }
     else {
         del.style.display = "none"
-        games.classList = "rulest"
+        games.className = "rulest"
         games.style.display = "block"
         games.innerHTML = "<div id='game'> back to main menu <div />"
         ff.style.display = "none"
         del.innerHTML = "start a game:"
         settingsBtn.style.display = "none"
         settings.style.display = "none"
-        rules.classList = "srules"
+        rules.className = "srules"
         rules.innerHTML = "PURPOSE OF THE GAME </br > To be the first to reach the line opposite to ones base line </br > RULES FOR 2 PLAYERS </br > Each player places his pawn in the centre of his base </br >How To Play The Game Quoridor </br >  Each player in turn, chooses to move his pawn or to put up one of his fences. When he has run out of fences, the player must move his pawn. </br > PAWN MOVES </br > The pawns are moved one square at a time, horizontally or vertically, forwards or The pawns must get around the fences </br > fences must be placed between 2 sets of 2 square. The fences can be used to facilitate the players progress or to impede that of the opponent,however, an acess to the goal line must always be left open </br >  When two pawns face each other on neighbouring squares which are not separated by a fence, the player whose turn it is can jump the opponents pawn(and place himself behind him), thus advancing an extra square </br > If there is a fence behind the said pawn, the player can place his pawn to the left or the right of the other pawn </br > END OF GAME </br > The first player who reaches one of the 9 squares opposite his base line is the winner </br > TIME OF GAME </br > From 10 to 20 minutes In a tournament, it possible to allocate a set time to each player"
         title.innerHTML = "rules:"
     }
-    if (rules.classList == "srules") {
+    if (rules.className == "srules") {
         ee++
         if (ee == 20) {
-            games.classList = "win"
+            games.className = "win"
             games.style.display = "block"
             ee = 0
             games.innerHTML = "you found it! <br /> heres 1000 vso"
@@ -742,27 +742,27 @@ function BMM() {
     }
 }
 function BMM2() {
-    if (games.classList != "game"  ) {
+    if (games.className != "game"  ) {
         pa.style.display = "none"
         pb.style.display = "none"
         pc.style.display = "none"
         pd.style.display = "none"
         pe.style.display = "none"
         pf.style.display = "none"
-        shop.classList = "store"
+        shop.className = "store"
         games.style.display = "none"
-        rules.classList = "rules"
+        rules.className = "rules"
         title.innerHTML = "tAPY's qurridor, <br /> HAVE FUN!"
         rules.innerHTML = "rules for qurridor:"
         ff.style.display = "block"
-        del.classList = "sbut"
+        del.className = "sbut"
         del.style.display = "block"
     }
 }
 function resignF() {
     if(allow == 1){
     resign.style.display = "none"
-    del.classList = "win"
+    del.className = "win"
     del.style.display = "block"
     rules.style.display = "none"
     allow = 0
@@ -782,14 +782,14 @@ function store() {
     title.innerHTML = "shop:"
     ff.style.display = "none"
     rules.innerHTML = ""
-    rules.classList = "bmm"
+    rules.className = "bmm"
     del.style.display = "none"
     shop.style.display = "none"
-    pa.classList = "s1"
-    pb.classList = "s2"
-    pc.classList = "s3"
-    pd.classList = "s4"
-    pe.classList = "s5"
+    pa.className = "s1"
+    pb.className = "s2"
+    pc.className = "s3"
+    pd.className = "s4"
+    pe.className = "s5"
     pa.style.display = "block"
     pb.style.display = "block"
     pc.style.display = "block"
@@ -798,7 +798,7 @@ function store() {
     settingsBtn.style.display = "none"
     settings.style.display = "none"
     if (hank == 1) {
-        pf.classList = "s6"
+        pf.className = "s6"
         pf.style.display = "block"
     }
 }
@@ -1809,7 +1809,7 @@ function goMainMenu() {
     BuildGame();                            // fresh board, walls and turn counter for the next game
     allow = 1;                              // the next game accepts clicks again
     games.style.display = "none";           // hide the board
-    games.classList = "uwin";               // (not "game" any more, so a click on the board area is harmless)
+    games.className = "uwin";               // (not "game" any more, so a click on the board area is harmless)
     scorea.style.display = "none";          // hide the score boxes
     scoreb.style.display = "none";
     document.getElementById("tilea").style.display = "none";   // hide the player name / wall stacks
@@ -1818,13 +1818,13 @@ function goMainMenu() {
     title.style.display = "block";          // show the title, shop, picture and settings again
     title.innerHTML = "tAPY's qurridor, <br /> HAVE FUN!";
     shop.style.display = "block";
-    shop.classList = "store";
+    shop.className = "store";
     ff.style.display = "block";
     settingsBtn.style.display = "block";
-    rules.classList = "rules";              // the rules button is back to its menu look
+    rules.className = "rules";              // the rules button is back to its menu look
     rules.innerHTML = "rules for qurridor:";
     rules.style.display = "block";
-    del.classList = "sbut";                 // the big green "start a game" button
+    del.className = "sbut";                 // the big green "start a game" button
     del.innerHTML = MENU_BUTTON_TEXT;
     del.style.display = "block";
 }
@@ -1834,12 +1834,12 @@ function goMainMenu() {
 //   - result box ("win") -> go to the main menu (online: leave the room first)
 //   - anything else      -> carry on with the normal game() (e.g. close the "illegal move" box)
 function askStart() {
-    if (del.classList == "sbut") {
+    if (del.className == "sbut") {
         // the side choice only makes sense against the computer
         document.getElementById("qs-side").style.display = iscomputerplaying ? "block" : "none";
         pickSide(mySide);
         startOverlay.style.display = "flex";
-    } else if (del.classList == "win") {
+    } else if (del.className == "win") {
         if (window.QO && QO.active) { if (QO.leave) QO.leave(); }   // online: tell the server I left, then the page reloads to the menu
         else goMainMenu();
     } else {
@@ -1918,7 +1918,7 @@ resignF = function () {
     if (!iPlayP2()) return _resignBase();
     if (allow != 1) return;
     resign.style.display = "none";
-    del.classList = "win";
+    del.className = "win";
     del.style.display = "block";
     rules.style.display = "none";
     allow = 0;
