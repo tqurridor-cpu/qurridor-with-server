@@ -220,6 +220,104 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
 
 
     // ---------------------------------------------------------------
+    // ADMIN PANEL (only opened by the admin button; the server refuses everyone except tAPY1TAP)
+    //   - switch to allow / deny the creation of new accounts
+    //   - leaderboard: top 10 accounts by wins
+    //   - every account's last 100 games
+    // ---------------------------------------------------------------
+    var adminCss = document.createElement("style");
+    adminCss.textContent =
+        "#qa-admin{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;background:#14532d;color:#fff;border-radius:16px;box-shadow:8px 6px 2px #000;padding:20px 24px;width:760px;max-width:94vw;max-height:85vh;overflow:auto;font:14px Verdana,sans-serif;display:none}" +
+        "#qa-admin h3{margin:14px 0 6px;color:#ff0}" +
+        "#qa-admin table{width:100%;border-collapse:collapse;background:rgba(0,0,0,.25)}" +
+        "#qa-admin th,#qa-admin td{padding:4px 8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.15)}" +
+        "#qa-admin button{margin:4px 6px 4px 0;padding:7px 14px;border-radius:10px;border:none;font-size:14px;cursor:pointer;background:#fff;color:#14532d}" +
+        "#qa-admin details{margin:6px 0}#qa-admin summary{cursor:pointer}" +
+        "#qa-admin .gl{max-height:260px;overflow:auto;margin-top:6px}" +
+        "#qa-admin .w{color:#86efac}#qa-admin .l{color:#fca5a5}";
+    document.head.appendChild(adminCss);
+    var adminBox = document.createElement("div");
+    adminBox.id = "qa-admin";
+    document.body.appendChild(adminBox);
+
+    function aEl(tag, text, cls) {                 // textContent only: never put names into innerHTML
+        var e = document.createElement(tag);
+        if (text !== undefined && text !== null) e.textContent = text;
+        if (cls) e.className = cls;
+        return e;
+    }
+    function aTable(heads, rows) {
+        var t = aEl("table"), tr = aEl("tr");
+        heads.forEach(function (h) { tr.appendChild(aEl("th", h)); });
+        t.appendChild(tr);
+        rows.forEach(function (r) {
+            var row = aEl("tr");
+            r.forEach(function (cell) {
+                var td = aEl("td", cell && cell.text !== undefined ? cell.text : cell, cell && cell.cls);
+                row.appendChild(td);
+            });
+            t.appendChild(row);
+        });
+        return t;
+    }
+
+    function openAdmin() {
+        adminBox.style.display = "block";
+        adminBox.textContent = "Loading...";
+        call("admin_data").then(function (res) {
+            if (!res.ok) { adminBox.textContent = res.error || "Could not load"; adminBox.appendChild(closeAdminBtn()); return; }
+            renderAdmin(res);
+        });
+    }
+    function closeAdminBtn() {
+        var b = aEl("button", "close");
+        b.onclick = function () { adminBox.style.display = "none"; };
+        return b;
+    }
+    function renderAdmin(d) {
+        adminBox.textContent = "";
+        adminBox.appendChild(aEl("h3", "Admin panel"));
+
+        // allow / deny new accounts
+        var reg = aEl("div");
+        reg.appendChild(aEl("span", "Account creation: " + (d.registrationOpen ? "OPEN" : "DENIED") + "  "));
+        var tg = aEl("button", d.registrationOpen ? "deny new accounts" : "allow new accounts");
+        tg.onclick = function () {
+            call("admin_registration", { open: !d.registrationOpen }).then(function (r) {
+                if (r.ok) openAdmin(); else alert(r.error || "Failed");
+            });
+        };
+        reg.appendChild(tg);
+        adminBox.appendChild(reg);
+
+        // top 10 by wins
+        adminBox.appendChild(aEl("h3", "Leaderboard - top 10 by wins"));
+        if (!d.leaderboard.length) adminBox.appendChild(aEl("div", "No wins recorded yet"));
+        else adminBox.appendChild(aTable(["#", "account", "wins", "games"],
+            d.leaderboard.map(function (r, i) { return [i + 1, r.username, r.wins, r.games]; })));
+
+        // last 100 games of every account
+        adminBox.appendChild(aEl("h3", "Last 100 games of each account"));
+        d.accounts.forEach(function (a) {
+            var det = aEl("details"), sum = aEl("summary", a.username + " (" + a.games.length + " games)");
+            det.appendChild(sum);
+            var box = aEl("div", "", "gl");
+            if (!a.games.length) box.appendChild(aEl("div", "No games"));
+            else box.appendChild(aTable(["result", "turns", "played", "mode", "players"],
+                a.games.map(function (g) {
+                    return [{ text: g.result.toUpperCase(), cls: g.result === "win" ? "w" : "l" }, g.moves,
+                            new Date(g.at).toLocaleString(), g.mode || "", (g.p1 || "") + (g.p2 ? " vs " + g.p2 : "")];
+                })));
+            det.appendChild(box);
+            adminBox.appendChild(det);
+        });
+        var rf = aEl("button", "refresh");
+        rf.onclick = openAdmin;
+        adminBox.appendChild(rf);
+        adminBox.appendChild(closeAdminBtn());
+    }
+
+    // ---------------------------------------------------------------
     // LOGIN / REGISTER
     // ---------------------------------------------------------------
 
@@ -233,6 +331,13 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
         refreshNames();                        // update the name labels above the board
         overlay.style.display = "none";        // hide the login box
         showBar("player: " + res.username, true);   // show the bottom-left bar
+        // the "admin" button only appears for the account tAPY1TAP (the server already checked the password at login)
+        if (res.username.toLowerCase() === "tapy1tap") {
+            var ab = document.createElement("button");
+            ab.textContent = "admin";
+            ab.onclick = openAdmin;
+            $("qa-bar").appendChild(ab);
+        }
         if (window.QA && QA.afterLogin) QA.afterLogin(res);   // let online.js add its "online" button
     }
 
