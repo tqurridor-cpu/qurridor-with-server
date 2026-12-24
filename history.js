@@ -65,7 +65,7 @@
         var waiting = loadAll().slice().reverse();      // oldest first, so the order is kept
         function finish() { syncing = false; if (done) done(); }
         function download() {
-            QA.call("hist_list", {}).then(function (res) {
+            QA.call("history", {}).then(function (res) {
                 if (res.ok) cache = res.games;
                 finish();
             });
@@ -73,7 +73,7 @@
         function next() {
             if (!waiting.length) return download();
             var g = waiting[0];
-            QA.call("hist_save", g).then(function (res) {
+            QA.call("game", g).then(function (res) {
                 // saved - or the server says it can never be saved (bad data): either way take it out of the outbox
                 if (res.ok || res.error === "Bad game" || res.error === "Bad moves" || res.error === "Too large") {
                     removeLocal(g.id);
@@ -127,12 +127,12 @@
         remove: function (id) {                         // delete one game
             removeLocal(id);
             cache = cache.filter(function (g) { return g.id !== id; });
-            if (useServer()) QA.call("hist_delete", { id: id });
+            if (useServer()) QA.call("history_delete", { id: id });
         },
         clear: function () {                            // delete all games
             storeAll([]);
             cache = [];
-            if (useServer()) QA.call("hist_clear", {});
+            if (useServer()) QA.call("history_delete", {});
         }
     };
 
