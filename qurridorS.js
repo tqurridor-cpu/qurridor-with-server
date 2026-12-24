@@ -67,7 +67,7 @@ BuildGame()
 games.style.display = "none"
 function game() {
     allow = 1
-    if (del.className == "wce") {
+    if (del.classList == "wce") {
         del.style.display = "none"
     }
     else {
@@ -75,12 +75,12 @@ function game() {
         scorea.innerHTML = wina
         scoreb.innerHTML = winb
         document.getElementById("resign").style.display = "block"
-        games.className = "game"
+        games.classList = "game"
         games.style.display = "block"
         scorea.style.display = "block"
         scoreb.style.display = "block"
-        scorea.className = "scorea"
-        scoreb.className = "scoreb"
+        scorea.classList = "scorea"
+        scoreb.classList = "scoreb"
         shop.style.display = "none"
         ff.style.display = "none"
         pa.style.display = "none"
@@ -92,7 +92,7 @@ function game() {
         title.style.display = "none"
         settingsBtn.style.display = "none"
         settings.style.display = "none"
-        rules.className = "bmm"
+        rules.classList = "bmm"
         rules.style.display = "block"
         rules.innerHTML = ""
         if (del.style.display == "block") {
@@ -118,401 +118,149 @@ function game() {
     }
 }
 
-function move(p) {
-    if (allow == 1) {
-        idnum = p.id
-        var idc = (p.id)
-        var sp = idc % 18;
-        var fp = (Math.floor(idc / 18)) * 2
-        var psp;
-        var pfp;
-        if (tor % 2 == 1) {
-            psp = idsp % 18
-            pfp = (Math.floor(idsp / 18)) * 2
-            if (psp == sp - 2 && pfp == fp - 2 &&
-                ((arr[pfp + 1][psp] != WALL_H && (pfp == 14 || arr[pfp + 3][psp] == WALL_H) && arr[pfp + 2][psp + 1] != WALL_V && arr[fp][sp - 2] == P1_TILE())
-                    || (arr[pfp][psp + 1] != WALL_V && (psp == 14 || arr[pfp][psp + 3] == WALL_V) && arr[pfp + 1][psp + 2] != WALL_H && arr[fp - 2][sp] == P1_TILE()))) {//p2 right one down one
+// =====================================================================
+//  PAWN MOVES
+//  1. The player clicks THEIR OWN pawn  -> pawnClick() works out every tile that pawn can reach
+//     (legalTargets) and lights those tiles up.
+//  2. The player clicks one of the lit tiles -> move() only has to call changePlayerTile(),
+//     because all the checking was already done in step 1.
+//  The computer and online.js call move({id: tile}) without clicking the pawn first, so in that case
+//  move() runs legalTargets() itself before moving.
+// =====================================================================
+var selPlayer = 0, selTargets = [], selTor = -1;   // who is selected, the tile ids it can reach, and the turn the selection was made in
 
-                idnum = Number(idnum) - 20
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                if (fp == 16) {
-                    resign.style.display = "none"
-                    winb++
-                    rules.style.display = "none"
-                    del.innerHTML = "you lost! <br /> <br /> click for the main menu"
-                    del.style.display = "block"
-                    del.className = "win"
-                    allow = 0
-                    arr[fp][sp] = tidsp
-                }
+// the html of an empty square with the given id (same text BuildGame() writes)
+function emptyTileHtml(id) {
+    return "<button id='" + id + "' onclick='move(this)'  class='player-tiles' style='width:56px;height:56px'> </button>";
+}
 
-            }
-            if (psp == sp + 2 && pfp == fp - 2 &&
-                ((arr[pfp + 1][psp] != WALL_H && (pfp == 14 || arr[pfp + 3][psp] == WALL_H) && arr[pfp + 2][psp - 1] != WALL_V && arr[fp][sp + 2] == P1_TILE())
-                    || (arr[pfp][psp - 1] != WALL_V && (psp == 2 || arr[pfp][psp - 3] == WALL_V) && arr[pfp + 1][psp - 2] != WALL_H && arr[fp - 2][sp] == P1_TILE()))) {//p2 left one down one
-                idnum = Number(idnum) - 16
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                if (fp == 16) {
-                    resign.style.display = "none"
-                    winb++
-                    rules.style.display = "none"
-                    del.innerHTML = "you lost! <br /> <br /> click for the main menu"
-                    del.style.display = "block"
-                    del.className = "win"
-                    allow = 0
-                    arr[fp][sp] = tidsp
-                }
-            }
+// wallBetween(r, c, dr, dc): is there a wall between square (r,c) and the square (dr,dc) further on?
+// (dr/dc are 2 for one step, the wall slot is the cell in the middle)
+function wallBetween(r, c, dr, dc) {
+    return arr[r + dr / 2][c + dc / 2] == (dr != 0 ? WALL_H : WALL_V);
+}
 
-            if (psp == sp + 2 && pfp == fp + 2 &&
-                ((arr[pfp - 1][psp] != WALL_H && (pfp == 2 || arr[pfp - 3][psp] == WALL_H) && arr[pfp - 2][psp - 1] != WALL_V && arr[fp][sp + 2] == P1_TILE())
-                    || (arr[pfp][psp - 1] != WALL_V && (psp == 2 || arr[pfp][psp - 3] == WALL_V) && arr[pfp - 1][psp - 2] != WALL_H && arr[fp + 2][sp] == P1_TILE()))) {//p2 left one up one
-                idnum = Number(idnum) + 20
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-
-            }
-            if (psp == sp - 2 && pfp == fp + 2 &&
-                ((arr[pfp - 1][psp] != WALL_H && (pfp == 2 || arr[pfp - 3][psp] == WALL_H) && arr[pfp - 2][psp + 1] != WALL_V && arr[fp][sp - 2] == P1_TILE())
-                    || (arr[pfp][psp + 1] != WALL_V && (psp == 14 || arr[pfp][psp + 3] == WALL_V) && arr[pfp - 1][psp + 2] != WALL_H && arr[fp + 2][sp] == P1_TILE()))) {//p2 right one up one
-                idnum = Number(idnum) + 16
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-            }
-            if (psp == sp && pfp == fp - 4 && arr[pfp + 1][psp] != WALL_H && arr[pfp + 3][psp] != WALL_H) {//p2 down two
-                if (arr[fp - 2][sp] == P1_TILE()) {
-                    idnum = Number(idnum) - 36
-                    arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    idsp = idc
-                    tor++
-                    arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                    if (fp == 16) {
-                        resign.style.display = "none"
-                        winb++
-                        rules.style.display = "none"
-                        del.innerHTML = "you lost! <br /> <br /> click for the main menu"
-                        del.style.display = "block"
-                        del.className = "win"
-                        allow = 0
-                        arr[fp][sp] = tidsp
-                    }
-                }
-            }
-            if (psp == sp && pfp == fp + 4 && arr[pfp - 1][psp] != WALL_H && arr[pfp - 3][psp] != WALL_H) {
-                if (arr[fp + 2][sp] == P1_TILE()) {//p2 up two
-                    idnum = Number(idnum) + 36
-                    arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                    arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    idsp = idc
-                    tor++
-                }
-            }
-            if (psp == sp + 4 && pfp == fp && arr[pfp][psp - 1] != WALL_V && arr[pfp][psp - 3] != WALL_V) {
-                if (arr[fp][sp + 2] == P1_TILE()) {//p2 left two
-                    idnum = Number(idnum) + 4
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    idsp = idc
-                    arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                    arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                    tor++
-                }
-            }
-            if (psp == sp - 4 && pfp == fp && arr[pfp][psp + 1] != WALL_V && arr[pfp][psp + 3] != WALL_V) {
-                if (arr[fp][sp - 2] == P1_TILE()) {//p2 right two
-                    idnum = Number(idnum) - 4
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    idsp = idc
-                    tor++
-                    arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                    arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                }
-            }
-            if (psp == sp && pfp == fp - 2 && arr[pfp + 1][psp] != WALL_H) {//p2 down one
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                idnum = Number(idnum) - 18
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                idnum = Number(idnum) - 4
-                tor++
-                if (fp == 16) {
-                    winb++
-                    rules.style.display = "none"
-                    resign.style.display = "none"
-                    del.innerHTML = "you lost! <br /> <br /> click for the main menu"
-                    del.style.display = "block"
-                    del.className = "win"
-                    allow = 0
-                    arr[fp][sp] = tidsp
-                }
-            }
-            if (psp == sp && pfp == fp + 2 && arr[pfp - 1][psp] != WALL_H) {//p2 up one
-                idnum = Number(idnum) + 18
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                tor++
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-
-            }
-            if (psp == sp + 2 && pfp == fp && arr[pfp][psp - 1] != WALL_V) {//p2 left one
-                idnum = Number(idnum) + 2
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                tor++
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-            }
-            if (psp == sp - 2 && pfp == fp && arr[pfp][psp + 1] != WALL_V) {//p2 right one 
-                arrwb[0] = "<div class='textb' style='opacity:30%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                arrwf[0] = "<div class='texta' style='opacity:100%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                idnum = Number(idnum) - 2
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                idsp = idc
-                tor++
-            }
+// legalTargets(player): the ids of every square this player's pawn may move to right now
+function legalTargets(player) {
+    var cur = player === 1 ? sidsp : idsp, other = player === 1 ? idsp : sidsp;
+    var r = Math.floor(cur / 18) * 2, c = cur % 18;                 // where my pawn is
+    var orow = Math.floor(other / 18) * 2, ocol = other % 18;       // where the other pawn is
+    var DIRS = [[2, 0], [-2, 0], [0, 2], [0, -2]];                  // down, up, right, left
+    var out = [];
+    for (var k = 0; k < 4; k++) {
+        var dr = DIRS[k][0], dc = DIRS[k][1];
+        var nr = r + dr, nc = c + dc;                               // the square next to me
+        if (!inBounds(nr, nc) || wallBetween(r, c, dr, dc)) continue;   // edge of the board or a wall in the way
+        if (nr != orow || nc != ocol) { out.push(9 * nr + nc); continue; }   // free square: a normal step
+        // the other pawn stands there: jump over it if nothing blocks the jump ...
+        var jr = nr + dr, jc = nc + dc;
+        if (inBounds(jr, jc) && !wallBetween(nr, nc, dr, dc)) { out.push(9 * jr + jc); continue; }
+        // ... otherwise go diagonally to the left or right of it
+        for (var side = -1; side <= 1; side += 2) {
+            var pr = dr == 0 ? 2 * side : 0, pc = dc == 0 ? 2 * side : 0;
+            var tr = nr + pr, tc = nc + pc;
+            if (inBounds(tr, tc) && !wallBetween(nr, nc, pr, pc)) out.push(9 * tr + tc);
         }
-        else {
-            psp = sidsp % 18
-            pfp = (Math.floor(sidsp / 18)) * 2
-            if (psp == sp - 2 && pfp == fp - 2 &&
-                ((arr[pfp + 1][psp] != WALL_H && (pfp == 14 || arr[pfp + 3][psp] == WALL_H) && arr[pfp + 2][psp + 1] != WALL_V && arr[fp][sp - 2] == P2_TILE())
-                    || (arr[pfp][psp + 1] != WALL_V && (psp == 14 || arr[pfp][psp + 3] == WALL_V) && arr[pfp + 1][psp + 2] != WALL_H && arr[fp - 2][sp] == P2_TILE()))) {//p1 right one down one
-                idnum = Number(idnum) - 20
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-
-            }
-            if (psp == sp + 2 && pfp == fp - 2 &&
-                ((arr[pfp + 1][psp] != WALL_H && (pfp == 14 || arr[pfp + 3][psp] == WALL_H) && arr[pfp + 2][psp - 1] != WALL_V && arr[fp][sp + 2] == P2_TILE())
-                    || (arr[pfp][psp - 1] != WALL_V && (psp == 2 || arr[pfp][psp - 3] == WALL_V) && arr[pfp + 1][psp - 2] != WALL_H && arr[fp - 2][sp] == P2_TILE()))) {//p1 left one down one
-                idnum = Number(idnum) - 16
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-            }
-            if (psp == sp + 2 && pfp == fp + 2 &&
-                ((arr[pfp - 1][psp] != WALL_H && (pfp == 2 || arr[pfp - 3][psp] == WALL_H) && arr[pfp - 2][psp - 1] != WALL_V && arr[fp][sp + 2] == P2_TILE())
-                    || (arr[pfp][psp - 1] != WALL_V && (psp == 2 || arr[pfp][psp - 3] == WALL_V) && arr[pfp - 1][psp - 2] != WALL_H && arr[fp + 2][sp] == P2_TILE()))) {//p1 left one up one
-                idnum = Number(idnum) + 20
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                if (fp == 0) {
-                    vso += 100
-                    rules.style.display = "none"
-                    resign.style.display = "none"
-                    wina++
-                    del.innerHTML = "you win! <br /> <br /> click for the main menu"
-                    del.style.display = "block"
-                    del.className = "win"
-                    allow = 0
-                    arr[fp][sp] = tidsp
-                }
-            }
-            if ((psp == sp - 2 && pfp == fp + 2) &&
-                ((arr[pfp][psp + 1] != WALL_V && (psp == 14 || arr[pfp][psp + 3] == WALL_V) && arr[pfp - 1][psp + 2] != WALL_H && arr[fp + 2][sp] == P2_TILE())
-                    || (arr[pfp - 1][psp] != WALL_H && (pfp == 2 || arr[pfp - 3][psp] == WALL_H) && arr[pfp - 2][psp + 1] != WALL_V && arr[fp][sp - 2] == P2_TILE()))) {//p1 right one up one
-                idnum = Number(idnum) + 16
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                if (fp == 0) {
-                    vso += 100
-                    rules.style.display = "none"
-                    resign.style.display = "none"
-                    wina++
-                    del.innerHTML = "you win! <br /> <br /> click for the main menu"
-                    del.style.display = "block"
-                    del.className = "win"
-                    allow = 0
-                    arr[fp][sp] = tidsp
-                }
-            }
-            if (psp == sp && pfp == fp - 4 && arr[pfp + 1][psp] != WALL_H && arr[pfp + 3][psp] != WALL_H) {//p1 down two
-                if (arr[fp - 2][sp] == P2_TILE()) {
-                    idnum = Number(idnum) - 36
-                    arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                    arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    sidsp = idc
-                    tor++
-                }
-            }
-            if (psp == sp && pfp == fp + 4 && arr[pfp - 1][psp] != WALL_H && arr[pfp - 3][psp] != WALL_H) {//p1 up two
-                if (arr[fp + 2][sp] == P2_TILE()) {
-                    idnum = Number(idnum) + 36
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    sidsp = idc
-                    tor++
-                    arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                    arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                    if (fp == 0) {
-                        vso += 100
-                        rules.style.display = "none"
-                        resign.style.display = "none"
-                        wina++
-                        del.innerHTML = "you win! <br /> <br /> click for the main menu"
-                        del.style.display = "block"
-                        del.className = "win"
-                        allow = 0
-                    }
-                }
-            }
-            if (psp == sp + 4 && pfp == fp && arr[pfp][psp - 1] != WALL_V && arr[pfp][psp - 3] != WALL_V) {//p1 left two
-                if (arr[fp][sp + 2] == P2_TILE()) {
-                    arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                    idnum = Number(idnum) + 4
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    sidsp = idc
-                    tor++
-                    arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                }
-            }
-            if (psp == sp - 4 && pfp == fp && arr[pfp][psp + 1] != WALL_V && arr[pfp][psp + 3] != WALL_V) {//p1 right two
-                if (arr[fp][sp - 2] == P2_TILE()) {
-                    arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                    idnum = Number(idnum) - 4
-                    tidsp = arr[pfp][psp]
-                    arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                    arr[fp][sp] = tidsp
-                    sidsp = idc
-                    tor++
-                    arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                }
-            }
-            if (psp == sp && pfp == fp - 2 && arr[pfp + 1][psp] != WALL_H) { //p1 down one
-                idnum = Number(idnum) - 18
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-            }
-            if (psp == sp && pfp == fp + 2 && arr[pfp - 1][psp] != WALL_H) { //p1 up one
-                idnum = Number(idnum) + 18
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                if (fp == 0) {
-                    wina++
-                    rules.style.display = "none"
-                    resign.style.display = "none"
-                    vso += 100
-                    del.innerHTML = "you win! <br /> <br /> click for the main menu"
-                    del.style.display = "block"
-                    del.className = "win"
-                    allow = 0
-                    arr[fp][sp] = tidsp
-                }
-            }
-            if (psp == sp + 2 && pfp == fp && arr[pfp][psp - 1] != WALL_V) {//p1 left one
-                idnum = Number(idnum) + 2
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-            }
-            if (psp == sp - 2 && pfp == fp && arr[pfp][psp + 1] != WALL_V) {//p1 right one
-                idnum = Number(idnum) - 2
-                tidsp = arr[pfp][psp]
-                arr[pfp][psp] = "<button id='" + idnum.toString() + "' onclick='move(this)' class='player-tiles' style='width:56px;height:56px'> </button>";
-                arr[fp][sp] = tidsp
-                sidsp = idc
-                tor++
-                arrwf[0] = "<div class='texta' style='opacity:30%'> " + p1Name() + ": " + (walls).toString() + " </div>"
-                arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
-            }
-        }
-        if (aiDepth == 2)
-        runComputerTurn(600)
-        else
-            runComputerTurn(0)
-        var text = "";
-        games.innerHTML = boardHtml();
-        text = "";
-        for (i = 0; i < 10; i++) {
-            text += arrwf[i]
-        }
-        document.getElementById("tilea").innerHTML = text
-        text = "";
-        for (i = 0; i < 10; i++) {
-            text += arrwb[i]
-        }
-        document.getElementById("tileb").innerHTML = text
     }
+    return out;
+}
+
+// changePlayerTile(player, id): the simple part - take the pawn off its square and put it on the new one
+function changePlayerTile(player, id) {
+    var cur = player === 1 ? sidsp : idsp;
+    var pr = Math.floor(cur / 18) * 2, pc = cur % 18;       // old square
+    var tr = Math.floor(id / 18) * 2, tc = id % 18;         // new square
+    var pawnHtml = arr[pr][pc];                             // the pawn keeps its skin
+    arr[pr][pc] = emptyTileHtml(cur);                       // the old square becomes an empty square again
+    arr[tr][tc] = pawnHtml;
+    if (player === 1) sidsp = id; else idsp = id;
+}
+
+// ----- selection (the lit-up squares) -----
+function boardCell(r, c) {
+    var b = games.querySelector(".board");
+    return b ? b.children[r * 17 + c] : null;
+}
+function clearSelection() {
+    selPlayer = 0; selTargets = []; selTor = -1;
+    var lit = games.querySelectorAll(".qa-target,.qa-sel");
+    for (var k = 0; k < lit.length; k++) lit[k].classList.remove("qa-target", "qa-sel");
+}
+function showSelection() {
+    var cur = selPlayer === 1 ? sidsp : idsp, cell = boardCell(Math.floor(cur / 18) * 2, cur % 18);
+    if (cell) cell.classList.add("qa-sel");                 // ring around the chosen pawn
+    selTargets.forEach(function (id) {
+        var t = boardCell(Math.floor(id / 18) * 2, id % 18);
+        if (t) t.classList.add("qa-target");                // light up every square it can go to
+    });
+}
+// isHumanTurn(player): may a person move this pawn right now? (not the computer's pawn, not the opponent online)
+function isHumanTurn(player) {
+    if (player !== (tor % 2 === 0 ? 1 : 2)) return false;
+    if (window.QO && QO.active) return !QO.over && tor % 2 === QO.side;
+    return !(iscomputerplaying && player === computerSide());
+}
+
+// pawnClick(player): the player clicked a pawn (the pawn buttons call this)
+function pawnClick(player) {
+    if (allow != 1 || !isHumanTurn(player)) return;
+    if (selPlayer === player && selTor === tor) { clearSelection(); return; }   // click the pawn again = cancel
+    clearSelection();
+    selPlayer = player; selTor = tor;
+    selTargets = legalTargets(player);                      // ALL the checking happens here
+    showSelection();
+}
+
+// move(p): the player clicked a square (p is the button), or the computer / online.js asked for one ({id: square})
+function move(p) {
+    if (allow != 1) return;
+    var player = tor % 2 === 0 ? 1 : 2, id = parseInt(p.id, 10);
+    if (p.nodeType === 1) {                                 // a real click
+        if (selTor !== tor || selPlayer !== player || selTargets.indexOf(id) < 0) { clearSelection(); return; }   // not a lit square
+    } else if (legalTargets(player).indexOf(id) < 0) {      // computer / online: nobody selected the pawn, so check now
+        return;
+    }
+    changePlayerTile(player, id);
+    clearSelection();
+    tor++;
+    var goalRow = Math.floor(id / 18) * 2;
+    arrwf[0] = "<div class='texta' style='opacity:" + (tor % 2 === 0 ? "100%" : "30%") + "'> " + p1Name() + ": " + (walls).toString() + " </div>"
+    arrwb[0] = "<div class='textb' style='opacity:" + (tor % 2 === 1 ? "100%" : "30%") + "'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
+    if (player === 2 && goalRow == 16) {                    // player 2 reached the bottom row
+        resign.style.display = "none"
+        winb++
+        rules.style.display = "none"
+        del.innerHTML = "you lost! <br /> <br /> click for the main menu"
+        del.style.display = "block"
+        del.classList = "win"
+        allow = 0
+    }
+    if (player === 1 && goalRow == 0) {                     // player 1 reached the top row
+        vso += 100
+        rules.style.display = "none"
+        resign.style.display = "none"
+        wina++
+        del.innerHTML = "you win! <br /> <br /> click for the main menu"
+        del.style.display = "block"
+        del.classList = "win"
+        allow = 0
+    }
+    if (aiDepth == 2)
+        runComputerTurn(600)
+    else
+        runComputerTurn(0)
+    var text = "";
+    games.innerHTML = boardHtml();
+    text = "";
+    for (i = 0; i < 10; i++) {
+        text += arrwf[i]
+    }
+    document.getElementById("tilea").innerHTML = text
+    text = "";
+    for (i = 0; i < 10; i++) {
+        text += arrwb[i]
+    }
+    document.getElementById("tileb").innerHTML = text
 }
 
 function wallf(wl) {
@@ -583,7 +331,7 @@ function wallf(wl) {
                 arrwb[0] = "<div class='textb' style='opacity:100%'> " + p2Name() + ": " + (wallsb).toString() + " </div>"
             }
             else {
-                del.className = "wce"
+                del.classList = "wce"
                 del.innerHTML = "illegal move"
                 del.style.display = "block"
                 allow = 0
@@ -653,7 +401,7 @@ function wallf(wl) {
                 }
                 else {
                     del.style.display = "block"
-                    del.className = "wce"
+                    del.classList = "wce"
                     del.innerHTML = "illegal move"
                     del.style.display = "block"
                     allow = 0
@@ -685,17 +433,17 @@ function wallf(wl) {
 
 function BMM() {
     text = ""
-    if (rules.className == "bmm") {
+    if (rules.classList == "bmm") {
         if (allow == 1) {
             del.style.display = "block"
-            del.className = "sbut"
+            del.classList = "sbut"
             del.innerHTML = "start a game:"
             document.getElementById("resign").style.display = "none"
             scorea.style.display = "none"
             scoreb.style.display = "none"
             games.innerHTML = text
             games.style.display = "none"
-            rules.className = "rules"
+            rules.classList = "rules"
             title.style.display = "block"
             shop.style.display = "block"
             pa.style.display = "none"
@@ -714,21 +462,21 @@ function BMM() {
     }
     else {
         del.style.display = "none"
-        games.className = "rulest"
+        games.classList = "rulest"
         games.style.display = "block"
         games.innerHTML = "<div id='game'> back to main menu <div />"
         ff.style.display = "none"
         del.innerHTML = "start a game:"
         settingsBtn.style.display = "none"
         settings.style.display = "none"
-        rules.className = "srules"
+        rules.classList = "srules"
         rules.innerHTML = "PURPOSE OF THE GAME </br > To be the first to reach the line opposite to ones base line </br > RULES FOR 2 PLAYERS </br > Each player places his pawn in the centre of his base </br >How To Play The Game Quoridor </br >  Each player in turn, chooses to move his pawn or to put up one of his fences. When he has run out of fences, the player must move his pawn. </br > PAWN MOVES </br > The pawns are moved one square at a time, horizontally or vertically, forwards or The pawns must get around the fences </br > fences must be placed between 2 sets of 2 square. The fences can be used to facilitate the players progress or to impede that of the opponent,however, an acess to the goal line must always be left open </br >  When two pawns face each other on neighbouring squares which are not separated by a fence, the player whose turn it is can jump the opponents pawn(and place himself behind him), thus advancing an extra square </br > If there is a fence behind the said pawn, the player can place his pawn to the left or the right of the other pawn </br > END OF GAME </br > The first player who reaches one of the 9 squares opposite his base line is the winner </br > TIME OF GAME </br > From 10 to 20 minutes In a tournament, it possible to allocate a set time to each player"
         title.innerHTML = "rules:"
     }
-    if (rules.className == "srules") {
+    if (rules.classList == "srules") {
         ee++
         if (ee == 20) {
-            games.className = "win"
+            games.classList = "win"
             games.style.display = "block"
             ee = 0
             games.innerHTML = "you found it! <br /> heres 1000 vso"
@@ -742,27 +490,27 @@ function BMM() {
     }
 }
 function BMM2() {
-    if (games.className != "game"  ) {
+    if (games.classList != "game"  ) {
         pa.style.display = "none"
         pb.style.display = "none"
         pc.style.display = "none"
         pd.style.display = "none"
         pe.style.display = "none"
         pf.style.display = "none"
-        shop.className = "store"
+        shop.classList = "store"
         games.style.display = "none"
-        rules.className = "rules"
+        rules.classList = "rules"
         title.innerHTML = "tAPY's qurridor, <br /> HAVE FUN!"
         rules.innerHTML = "rules for qurridor:"
         ff.style.display = "block"
-        del.className = "sbut"
+        del.classList = "sbut"
         del.style.display = "block"
     }
 }
 function resignF() {
     if(allow == 1){
     resign.style.display = "none"
-    del.className = "win"
+    del.classList = "win"
     del.style.display = "block"
     rules.style.display = "none"
     allow = 0
@@ -782,14 +530,14 @@ function store() {
     title.innerHTML = "shop:"
     ff.style.display = "none"
     rules.innerHTML = ""
-    rules.className = "bmm"
+    rules.classList = "bmm"
     del.style.display = "none"
     shop.style.display = "none"
-    pa.className = "s1"
-    pb.className = "s2"
-    pc.className = "s3"
-    pd.className = "s4"
-    pe.className = "s5"
+    pa.classList = "s1"
+    pb.classList = "s2"
+    pc.classList = "s3"
+    pd.classList = "s4"
+    pe.classList = "s5"
     pa.style.display = "block"
     pb.style.display = "block"
     pc.style.display = "block"
@@ -798,7 +546,7 @@ function store() {
     settingsBtn.style.display = "none"
     settings.style.display = "none"
     if (hank == 1) {
-        pf.className = "s6"
+        pf.classList = "s6"
         pf.style.display = "block"
     }
 }
@@ -1091,10 +839,10 @@ function oppPawnClass() {
 function p1PawnClass() { return viewFlipped() ? oppPawnClass() : myPawnClass(); }
 function p2PawnClass() { return viewFlipped() ? myPawnClass() : oppPawnClass(); }
 function P1_TILE() {
-    return "<button id='152' class='" + p1PawnClass() + "' style='width:56px;height:56px'> </button>";
+    return "<button id='152' onclick='pawnClick(1)' class='" + p1PawnClass() + "' style='width:56px;height:56px'> </button>";
 }
 function P2_TILE() {
-    return "<button id='8' class='" + p2PawnClass() + "' style='width:56px;height:56px'> </button>";
+    return "<button id='8' onclick='pawnClick(2)' class='" + p2PawnClass() + "' style='width:56px;height:56px'> </button>";
 }
 // =====================================================================
 //  THE COMPUTER OPPONENT - HOW IT WORKS (read this first)
@@ -1809,7 +1557,7 @@ function goMainMenu() {
     BuildGame();                            // fresh board, walls and turn counter for the next game
     allow = 1;                              // the next game accepts clicks again
     games.style.display = "none";           // hide the board
-    games.className = "uwin";               // (not "game" any more, so a click on the board area is harmless)
+    games.classList = "uwin";               // (not "game" any more, so a click on the board area is harmless)
     scorea.style.display = "none";          // hide the score boxes
     scoreb.style.display = "none";
     document.getElementById("tilea").style.display = "none";   // hide the player name / wall stacks
@@ -1818,13 +1566,13 @@ function goMainMenu() {
     title.style.display = "block";          // show the title, shop, picture and settings again
     title.innerHTML = "tAPY's qurridor, <br /> HAVE FUN!";
     shop.style.display = "block";
-    shop.className = "store";
+    shop.classList = "store";
     ff.style.display = "block";
     settingsBtn.style.display = "block";
-    rules.className = "rules";              // the rules button is back to its menu look
+    rules.classList = "rules";              // the rules button is back to its menu look
     rules.innerHTML = "rules for qurridor:";
     rules.style.display = "block";
-    del.className = "sbut";                 // the big green "start a game" button
+    del.classList = "sbut";                 // the big green "start a game" button
     del.innerHTML = MENU_BUTTON_TEXT;
     del.style.display = "block";
 }
@@ -1834,12 +1582,12 @@ function goMainMenu() {
 //   - result box ("win") -> go to the main menu (online: leave the room first)
 //   - anything else      -> carry on with the normal game() (e.g. close the "illegal move" box)
 function askStart() {
-    if (del.className == "sbut") {
+    if (del.classList == "sbut") {
         // the side choice only makes sense against the computer
         document.getElementById("qs-side").style.display = iscomputerplaying ? "block" : "none";
         pickSide(mySide);
         startOverlay.style.display = "flex";
-    } else if (del.className == "win") {
+    } else if (del.classList == "win") {
         if (window.QO && QO.active) { if (QO.leave) QO.leave(); }   // online: tell the server I left, then the page reloads to the menu
         else goMainMenu();
     } else {
@@ -1918,7 +1666,7 @@ resignF = function () {
     if (!iPlayP2()) return _resignBase();
     if (allow != 1) return;
     resign.style.display = "none";
-    del.className = "win";
+    del.classList = "win";
     del.style.display = "block";
     rules.style.display = "none";
     allow = 0;
@@ -1953,3 +1701,10 @@ flipCss.textContent =
     // turn the pawn pictures back so they are not upside down
     "#s[data-flip].game .playerb,#s[data-flip].game [class^='playeras']{transform:rotate(180deg)}";
 document.head.appendChild(flipCss);
+// ===================== lit-up squares for pawn moves =====================
+var selCss = document.createElement("style");
+selCss.textContent =
+    ".board .player-tiles.qa-target{background-color:#c4b5fd;border:6px solid #7c3aed;cursor:pointer}" +   // a square the chosen pawn can go to
+    ".board .qa-sel{box-shadow:inset 0 0 0 5px #facc15}" +                                                  // the chosen pawn
+    ".board [class^='playeras'],.board .playerb{cursor:pointer}";
+document.head.appendChild(selCss);
