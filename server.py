@@ -99,6 +99,16 @@ def init_db():
             played_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_games_user ON games(user_id, id DESC);
+        CREATE TABLE IF NOT EXISTS replays (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            gid TEXT NOT NULL,
+            t INTEGER NOT NULL,
+            mode TEXT, level INTEGER NOT NULL DEFAULT 0,
+            p1 TEXT, p2 TEXT, winner INTEGER NOT NULL DEFAULT 0,
+            log TEXT NOT NULL,
+            UNIQUE(user_id, gid)
+        );
         CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
@@ -347,6 +357,8 @@ class Handler(BaseHTTPRequestHandler):
         user = self.current_user()
         if not user:
             return self.fail(401, "Not logged in")
+        if "result" not in req:                   # history.js uploads a finished game for the replay list
+            return self.save_replay(user, req)
         result = req.get("result")
         if result not in ("win", "loss"):
             return self.fail(400, "Bad result")
@@ -372,8 +384,32 @@ class Handler(BaseHTTPRequestHandler):
             games = recent_games(c, uid)
         self.send_json(200, {"ok": True, "games": games})
 
+    GID_RE = re.compile(r"^\d{1,15}-\d{1,7}$")
+
+    def save_replay(self, user, req):
+        """A game uploaded by history.js: {id, t, mode, level, p1, p2, winner, log}. Saving the same id twice stores it once."""
+        gid = req.get("id")
+        if not (isinstance(gid, str) and self.GID_RE.match(gid)) or not isinstance(req.get("t"), (int, float)):
+            return self.fail(400, "Bad game")
+        log = req.get("log")
+        if not (isinstance(log, list) and 0 < len(log) <= 500 and all(isinstance(x, str) and LOG_RE.match(x) for x in log)):
+            return self.fail(400, "Bad moves")
+        mode = req.get("mode") if req.get("mode") in ("computer", "2 players", "online") else "2 players"
+        p1, p2 = str(req.get("p1", ""))[:30], str(req.get("p2", ""))[:30]
+        level, winner = clamp(req.get("level"), 0, 4), clamp(req.get("winner"), 0, 2)
+        with db() as c:
+            row = c.execute("SELECT id FROM users WHERE username=?", (user,)).fetchone()
+            if not row:
+                return self.fail(401, "Not logged in")
+            uid = row["id"]
+            c.execute("INSERT OR IGNORE INTO replays(user_id, gid, t, mode, level, p1, p2, winner, log) "
+                      "VALUES(?,?,?,?,?,?,?,?,?)", (uid, gid, int(req["t"]), mode, level, p1, p2, winner, json.dumps(log)))
+            c.execute("DELETE FROM replays WHERE user_id=? AND id NOT IN "
+                      "(SELECT id FROM replays WHERE user_id=? ORDER BY t DESC, id DESC LIMIT ?)", (uid, uid, MAX_GAMES))
+        self.send_json(200, {"ok": True})
+
     def a_history(self, req):
-        """All saved games that can be replayed, newest first (same shape history.js uses)."""
+        """The saved games that can be replayed, newest first (the shape history.js uses: numeric t in ms, string id)."""
         user = self.current_user()
         if not user:
             return self.fail(401, "Not logged in")
@@ -381,25 +417,39 @@ class Handler(BaseHTTPRequestHandler):
             row = c.execute("SELECT id FROM users WHERE username=?", (user,)).fetchone()
             if not row:
                 return self.fail(401, "Not logged in")
-            rows = c.execute("SELECT id, played_at, mode, level, p1, p2, winner, log FROM games "
-                             "WHERE user_id=? AND log IS NOT NULL ORDER BY id DESC", (row["id"],)).fetchall()
-        games = [{"id": r["id"], "t": r["played_at"], "mode": r["mode"], "level": r["level"],
-                  "p1": r["p1"], "p2": r["p2"], "winner": r["winner"], "log": json.loads(r["log"])} for r in rows]
-        self.send_json(200, {"ok": True, "games": games})
+            games = [{"id": r["gid"], "t": r["t"], "mode": r["mode"], "level": r["level"], "p1": r["p1"],
+                      "p2": r["p2"], "winner": r["winner"], "log": json.loads(r["log"])} for r in c.execute(
+                "SELECT gid, t, mode, level, p1, p2, winner, log FROM replays WHERE user_id=? "
+                "ORDER BY t DESC, id DESC LIMIT ?", (row["id"], MAX_GAMES))]
+            for r in c.execute("SELECT id, played_at, mode, level, p1, p2, winner, log FROM games "   # games saved by the older version
+                               "WHERE user_id=? AND log IS NOT NULL", (row["id"],)):
+                try:
+                    t = int(datetime.strptime(r["played_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() * 1000)
+                    games.append({"id": "g%d" % r["id"], "t": t, "mode": r["mode"], "level": r["level"], "p1": r["p1"],
+                                  "p2": r["p2"], "winner": r["winner"], "log": json.loads(r["log"])})
+                except (ValueError, TypeError):
+                    pass
+        games.sort(key=lambda g: -g["t"])
+        self.send_json(200, {"ok": True, "games": games[:MAX_GAMES]})
 
     def a_history_delete(self, req):
-        """Delete one saved game ({"id": 5}) or all of them ({"all": true})."""
+        """Delete one replay ({"id": "..."}) or all of them ({} or {"all": true}). Win/loss stats are never touched."""
         user = self.current_user()
         if not user:
             return self.fail(401, "Not logged in")
+        gid = req.get("id")
         with db() as c:
             row = c.execute("SELECT id FROM users WHERE username=?", (user,)).fetchone()
             if not row:
                 return self.fail(401, "Not logged in")
-            if req.get("all") is True:
-                c.execute("DELETE FROM games WHERE user_id=?", (row["id"],))
+            uid = row["id"]
+            if req.get("all") is True or gid is None:
+                c.execute("DELETE FROM replays WHERE user_id=?", (uid,))
+                c.execute("UPDATE games SET log=NULL WHERE user_id=?", (uid,))
+            elif isinstance(gid, str) and re.match(r"^g\d+$", gid):
+                c.execute("UPDATE games SET log=NULL WHERE user_id=? AND id=?", (uid, int(gid[1:])))
             else:
-                c.execute("DELETE FROM games WHERE user_id=? AND id=?", (row["id"], clamp(req.get("id"), 0, 2**31)))
+                c.execute("DELETE FROM replays WHERE user_id=? AND gid=?", (uid, str(gid)))
         self.send_json(200, {"ok": True})
 
     # ---------- admin (only the account tAPY1TAP, checked from the login session on the server) ----------
