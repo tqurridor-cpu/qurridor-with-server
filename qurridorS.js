@@ -1473,7 +1473,7 @@ function runComputerTurn(delay) {
 
 // ===================== player names shown above the board =====================
 var qurridorUser = ""; // set by auth.js after login
-function shortName(n) { return n.length > 10 ? n.slice(0, 9) + "\u2026" : n; }
+function shortName(n) { return n; }   // names are never cut: fitNames() shrinks the text to fit the box
 var onlineNames = null; // [host, guest] while playing online (set by online.js)
 function p1Name() {
     if (onlineNames) return shortName(onlineNames[0]);
@@ -1495,7 +1495,49 @@ function refreshNames() {
     var ta = document.getElementById("tilea"), tb = document.getElementById("tileb"), text, k;
     if (ta && ta.innerHTML) { text = ""; for (k = 0; k < 10; k++) { text += arrwf[k]; } ta.innerHTML = text; }
     if (tb && tb.innerHTML) { text = ""; for (k = 0; k < 10; k++) { text += arrwb[k]; } tb.innerHTML = text; }
+    applyNameColors();
 }
+
+// ===================== name colours + fitting =====================
+// contrastText(rgba): black or white text, whichever is easier to read on that colour
+function contrastText(c) {
+    var m = /rgba?\(([^)]+)\)/.exec(c || "");
+    if (!m) return "rgba(255, 255, 255, 1)";
+    var v = m[1].split(",").slice(0, 3).map(function (x) {
+        x = parseFloat(x) / 255;
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    });
+    var L = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    return (L + 0.05) / 0.05 > 1.05 / (L + 0.05) ? "rgba(0, 0, 0, 1)" : "rgba(255, 255, 255, 1)";
+}
+// applyNameColors(): each name box takes the colour of that player's skin (--c in index.html), its text contrasts it
+function applyNameColors() {
+    var root = document.documentElement;
+    [[p1PawnClass(), "p1"], [p2PawnClass(), "p2"]].forEach(function (x) {
+        var probe = document.createElement("div");
+        probe.className = x[0];
+        document.body.appendChild(probe);
+        var c = getComputedStyle(probe).getPropertyValue("--c").trim();
+        document.body.removeChild(probe);
+        if (!c) return;
+        root.style.setProperty("--" + x[1] + "c", c);
+        root.style.setProperty("--" + x[1] + "t", contrastText(c));
+    });
+}
+// fitNames(): make the font smaller until the whole name fits in its box
+function fitNames() {
+    var boxes = document.querySelectorAll("#tilea .texta, #tileb .textb");
+    for (var k = 0; k < boxes.length; k++) {
+        var el = boxes[k], size = 40;
+        el.style.fontSize = size + "px";
+        while (el.scrollWidth > el.clientWidth && size > 8) { size--; el.style.fontSize = size + "px"; }
+    }
+}
+// the boxes are rebuilt whenever the board is redrawn, so fit them every time
+["tilea", "tileb"].forEach(function (id) {
+    var e = document.getElementById(id);
+    if (e) new MutationObserver(fitNames).observe(e, { childList: true });
+});
 refreshNames();
 
 // ===================== start confirmation popup =====================
@@ -1679,6 +1721,7 @@ var _gameBase = game;
 game = function () {
     _gameBase();
     flipBoard(viewFlipped());
+    applyNameColors();
     if (iPlayP2() && tor === 0) runComputerTurn(600);
 };
 // Turn the board upside down (on = true) or back the right way up (on = false).
