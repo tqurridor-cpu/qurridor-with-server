@@ -83,9 +83,12 @@
         history = d.games || [];                  // load the last-10-games list
     }
 
+    // replaying(): is a recorded game being watched right now? (history.js)
+    function replaying() { return !!(window.QHistory && QHistory.isReplaying()); }
+
     // save(useBeacon): send the current state to the server, but only if it changed
     function save(useBeacon) {
-        if (!loggedIn) return;                    // guests are never saved
+        if (!loggedIn || replaying()) return;     // guests are never saved, and a replay changes nothing
         var s = JSON.stringify(getState());       // current state as text
         if (s === lastSaved) return;              // nothing changed -> nothing to do
         lastSaved = s;
@@ -120,7 +123,7 @@
     // Every 0.3 seconds, check if the game's win counters went up.
     // If they did, a game just finished.
     setInterval(function () {
-        if (!loggedIn) return;                   // only logged-in players get history
+        if (!loggedIn || replaying()) return;    // only logged-in players get history; replayed wins do not count
         // In an online match the guest plays the engine's "player 2", so wins are flipped for them
         var guestSide = (window.QO && QO.active && QO.side === 1) || iPlayP2();        
 if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win", 1); }       // player 1 side won
@@ -255,7 +258,8 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
         rows.forEach(function (r) {
             var row = aEl("tr");
             r.forEach(function (cell) {
-                var td = aEl("td", cell && cell.text !== undefined ? cell.text : cell, cell && cell.cls);
+                var td = aEl("td", cell && cell.node ? null : cell && cell.text !== undefined ? cell.text : cell, cell && cell.cls);
+                if (cell && cell.node) td.appendChild(cell.node);    // a button
                 row.appendChild(td);
             });
             t.appendChild(row);
@@ -274,6 +278,19 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
         call("admin_delete", { username: name }).then(function (r) {
             if (r.ok) openAdmin(); else alert(r.error || "Failed");
         });
+    }
+
+    // show one recorded game in the replay viewer; "close" there brings the admin panel back
+    function watchGame(rec) {
+        adminBox.style.display = "none";
+        QHistory.open(rec, function () { adminBox.style.display = "block"; });
+    }
+    function replayTable(games) {
+        return aTable(["played", "mode", "players", ""], games.map(function (g) {
+            var b = aEl("button", "watch");
+            b.onclick = function () { watchGame(g); };
+            return [new Date(g.t).toLocaleString(), modeName(g), g.p1 + " vs " + g.p2, { node: b }];
+        }));
     }
 
     function openAdmin() {
@@ -329,6 +346,10 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
                 det.appendChild(rm);
             }
             det.appendChild(box);
+            var rec = aEl("div", "", "gl");
+            rec.appendChild(aEl("div", a.replays.length ? "Recorded games" : "No recorded games"));
+            if (a.replays.length) rec.appendChild(replayTable(a.replays));
+            det.appendChild(rec);
             adminBox.appendChild(det);
         });
         var rf = aEl("button", "refresh");
