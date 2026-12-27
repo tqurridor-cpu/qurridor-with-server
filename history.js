@@ -226,15 +226,17 @@
     }
 
     // openReplay(id): show a saved game on the board, at its starting position
-    function openReplay(id) {
-        var rec = DB.get(id);
+    // id = one of my saved games, or a whole game record (the admin panel). onClose runs after "close".
+    function openReplay(id, onClose) {
+        var rec = typeof id === "object" ? id : DB.get(id);
         if (!rec) return;
         closeList();
         replay.active = true;
         replay.rec = rec;
         replay.log = decode(rec.log);
         replay.pos = 0;
-        replay.saved = { cpu: iscomputerplaying, names: onlineNames };   // remember the real settings
+        replay.saved = { cpu: iscomputerplaying, names: onlineNames,    // remember the real settings
+                         wina: wina, winb: winb, vso: vso, onClose: onClose };   // a replayed win must not count
         iscomputerplaying = 0;                          // so the computer never reacts during a replay
         onlineNames = [rec.p1 || "player1", rec.p2 || "player2"];        // makes the board show the saved names
         BuildGame();                                    // a fresh board (this also empties gameLog - the replay uses its own copy)
@@ -252,13 +254,17 @@
     function closeReplay() {
         if (!replay.active) return;
         replay.active = false;
+        wina = replay.saved.wina; winb = replay.saved.winb;   // undo the points and coins the replay gave
+        vso = replay.saved.vso; vsod.innerHTML = "vso:" + vso;
         iscomputerplaying = replay.saved.cpu;
         onlineNames = replay.saved.names;
         bar.style.display = "none";
         goMainMenu();                                   // (from qurridorS.js) builds a fresh board and shows the menu
+        if (replay.saved.onClose) replay.saved.onClose();
     }
 
     DB.open = openReplay;
+    DB.isReplaying = function () { return replay.active; };
     DB.forward = forward;
     DB.back = back;
     DB.close = closeReplay;
@@ -396,7 +402,7 @@
         all.forEach(function (rec) {
             var row = el("div", "", "qh-row");
             var winnerName = rec.winner === 1 ? rec.p1 : (rec.winner === 2 ? rec.p2 : "");
-            var mode = rec.mode === "computer" ? "vs computer" + (LEVEL_TEXT[rec.level] ? " (" + LEVEL_TEXT[rec.level] + ")" : "") : rec.mode;
+            var mode = rec.mode === "computer" ? "VS computer" + (LEVEL_TEXT[rec.level] ? " (" + LEVEL_TEXT[rec.level] + ")" : "") : (rec.mode === "online" ? "online" : "offline");
             row.appendChild(el("div", rec.p1 + " vs " + rec.p2));
             row.appendChild(el("div", (winnerName ? winnerName + " won" : "no winner saved") + " - " + rec.log.length + " turns - " + mode, "qh-small"));
             row.appendChild(el("div", new Date(rec.t).toLocaleString(), "qh-small"));
