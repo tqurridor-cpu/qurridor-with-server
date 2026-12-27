@@ -1115,6 +1115,9 @@ function generateMoves(grid, toMove, p1row, p1col, p2row, p2col, wallsLeft) {
         }
     }
 
+    // only look at the pawn moves on the shortest path (if several are equally short, keep them all)
+    moves = shortestPawnMoves(grid, moves, toMove === 1 ? 0 : 16);
+
     if (wallsLeft > 0) {   // WALLS: only if this player still has walls to place
         var targetRow = toMove === 1 ? p2row : p1row;   // I place walls against the OPPONENT's route: where is the opponent ...
         var targetCol = toMove === 1 ? p2col : p1col;
@@ -1126,6 +1129,14 @@ function generateMoves(grid, toMove, p1row, p1col, p2row, p2col, wallsLeft) {
     }
 
     return moves;
+}
+
+// shortestPawnMoves(): from a list of pawn moves, keeps only the ones that end closest to the goal row
+// (walls are respected). Two or more moves that are equally close are all kept.
+function shortestPawnMoves(grid, moves, goalRow) {
+    var dists = moves.map(function (m) { return findShortestPathGrid(grid, m.row, m.col, goalRow); });
+    var shortest = Math.min.apply(null, dists);
+    return moves.filter(function (m, k) { return dists[k] === shortest; });
 }
 
 // Generic version of getLegalWallCandidates: targets whichever player's path is passed in.
