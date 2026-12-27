@@ -282,14 +282,14 @@ function wallf(wl) {
         pfp = (Math.floor(hidsp / 17))
         idnum = wl.id
         if (tor % 2 == 0 && walls > 0) {
-            if (mc[pfp][psp + 1] != WALL_V_MID_MARKER && pfp % 2 == 1 && mc[pfp][psp + 2] != WALL_H && psp < 16) {
+            if (mc[pfp][psp + 1] != WALL_V_MID_MARKER && pfp % 2 == 1 && mc[pfp][psp] != WALL_H && mc[pfp][psp + 2] != WALL_H && psp < 16) {
                 mc[pfp][psp] = WALL_H
                 mc[pfp][psp + 1] = WALL_H_MID_MARKER
                 mc[pfp][psp + 2] = WALL_H
                 rc++
             }
             else {
-                if (mc[pfp + 1][psp] == WALL_EMPTY_SLOT && pfp % 2 == 0 && mc[pfp + 2][psp] != WALL_V) {
+                if (pfp % 2 == 0 && pfp < 16 && mc[pfp + 1][psp] == WALL_EMPTY_SLOT && mc[pfp][psp] != WALL_V && mc[pfp + 2][psp] != WALL_V) {
                     mc[pfp][psp] = WALL_V
                     mc[pfp + 1][psp] = WALL_V_MID_MARKER
                     mc[pfp + 2][psp] = WALL_V
@@ -352,14 +352,14 @@ function wallf(wl) {
         }
         else {
             if (tor % 2 == 1 && wallsb > 0) {
-                if (mc[pfp][psp + 1] != WALL_V_MID_MARKER && pfp % 2 == 1 && mc[pfp][psp + 2] != WALL_H && psp < 16) {
+                if (mc[pfp][psp + 1] != WALL_V_MID_MARKER && pfp % 2 == 1 && mc[pfp][psp] != WALL_H && mc[pfp][psp + 2] != WALL_H && psp < 16) {
                     mc[pfp][psp] = WALL_H
                     mc[pfp][psp + 1] = WALL_H_MID_MARKER
                     mc[pfp][psp + 2] = WALL_H
                     rc++
                 }
                 else {
-                    if (mc[pfp + 1][psp] == WALL_EMPTY_SLOT && pfp % 2 == 0 && mc[pfp + 2][psp] != WALL_V) {
+                    if (pfp % 2 == 0 && pfp < 16 && mc[pfp + 1][psp] == WALL_EMPTY_SLOT && mc[pfp][psp] != WALL_V && mc[pfp + 2][psp] != WALL_V) {
                         mc[pfp][psp] = WALL_V
                         mc[pfp + 1][psp] = WALL_V_MID_MARKER
                         mc[pfp + 2][psp] = WALL_V
@@ -1762,3 +1762,54 @@ selCss.textContent =
     ".board .qa-sel{box-shadow:inset 0 0 0 5px #facc15}" +                                                  // the chosen pawn
     ".board [class^='playeras'],.board .playerb{cursor:pointer}";
 document.head.appendChild(selCss);
+
+// ===================== wall preview on hover =====================
+// Hovering a wall slot lights up the whole wall (3 cells): purple = allowed, red = not allowed.
+// When it is not your turn (or you have no walls left) there is no preview and clicks are ignored.
+var wallCss = document.createElement("style");
+wallCss.textContent =
+    ".board .qa-wall{background-color:#7c3aed!important;opacity:1!important}" +
+    ".board .qa-wall-bad{background-color:#dc2626!important;opacity:1!important;cursor:not-allowed}" +
+    ".board .qa-wall-off{cursor:default!important}";
+document.head.appendChild(wallCss);
+
+var WALL_SLOTS = ".wall-tilesa,.wall-tilesb";   // the empty slots a wall can start from
+
+// may the person at this screen place a wall right now?
+function canPlaceWall() {
+    var player = tor % 2 === 0 ? 1 : 2;
+    return allow == 1 && isHumanTurn(player) && (player === 1 ? walls : wallsb) > 0;
+}
+
+function clearWallPreview() {
+    var lit = games.querySelectorAll(".qa-wall,.qa-wall-bad,.qa-wall-off");
+    for (var k = 0; k < lit.length; k++) lit[k].classList.remove("qa-wall", "qa-wall-bad", "qa-wall-off");
+}
+
+function showWallPreview(slot) {
+    clearWallPreview();
+    if (!canPlaceWall()) { slot.classList.add("qa-wall-off"); return; }
+    var id = viewFlipped() ? mirrorWallId(slot.id) : parseInt(slot.id, 10);   // same slot the click will use
+    if (id < 0) { slot.classList.add("qa-wall-bad"); return; }                // would run off the board
+    var r = Math.floor(id / 17), c = id % 17, flat = r % 2 === 1;
+    var legal = [];
+    tryAddWallCandidate(legal, {}, arr, r, c, flat ? "h" : "v",
+        Math.floor(sidsp / 18) * 2, sidsp % 18, Math.floor(idsp / 18) * 2, idsp % 18);
+    for (var k = 0; k < 3; k++) {
+        var rr = flat ? r : r + k, cc = flat ? c + k : c;
+        if (!inBounds(rr, cc)) continue;
+        var cell = boardCell(rr, cc);
+        if (cell) cell.classList.add(legal.length ? "qa-wall" : "qa-wall-bad");
+    }
+}
+
+// The listeners sit on the board's container, so they keep working after every redraw.
+games.addEventListener("mouseover", function (e) {
+    var slot = e.target.closest(WALL_SLOTS);
+    if (slot) showWallPreview(slot); else clearWallPreview();
+});
+games.addEventListener("mouseleave", clearWallPreview);
+// "true" = run before the button's own onclick, so a blocked click never reaches wallf()
+games.addEventListener("click", function (e) {
+    if (e.target.closest(WALL_SLOTS) && !canPlaceWall()) e.stopPropagation();
+}, true);
