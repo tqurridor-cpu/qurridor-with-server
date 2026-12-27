@@ -137,7 +137,7 @@ def load_data(c, uid):
         return {"vso": 1000, "unlocks": [False] * 5, "hank": False, "skin": 0, "games": games}
     return {"vso": r["vso"], "unlocks": json.loads(r["unlocks"]), "hank": bool(r["hank"]),
             "skin": r["skin"], "games": games}
-ADMIN_NAME = "tAPY"   # the only account that can see the admin panel and change the registration switch
+ADMIN_NAME = "tapy"   # the only account that can see the admin panel and change the registration switch
 
 
 def registration_open(c):
@@ -450,7 +450,7 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute("DELETE FROM replays WHERE user_id=? AND gid=?", (uid, str(gid)))
         self.send_json(200, {"ok": True})
 
-    # ---------- admin (only the account tAPY1TAP, checked from the login session on the server) ----------
+    # ---------- admin (only the account tAPY, checked from the login session on the server) ----------
     def require_admin(self):
         user = self.current_user()
         if not user or user.lower() != ADMIN_NAME:
