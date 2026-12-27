@@ -407,6 +407,23 @@ class Handler(BaseHTTPRequestHandler):
                       "(SELECT id FROM replays WHERE user_id=? ORDER BY t DESC, id DESC LIMIT ?)", (uid, uid, MAX_GAMES))
         self.send_json(200, {"ok": True})
 
+    def replays_of(self, c, uid):
+        """One player's recorded games, newest first (used by the history list and the admin panel)."""
+        games = [{"id": r["gid"], "t": r["t"], "mode": r["mode"], "level": r["level"], "p1": r["p1"],
+                  "p2": r["p2"], "winner": r["winner"], "log": json.loads(r["log"])} for r in c.execute(
+            "SELECT gid, t, mode, level, p1, p2, winner, log FROM replays WHERE user_id=? "
+            "ORDER BY t DESC, id DESC LIMIT ?", (uid, MAX_GAMES))]
+        for r in c.execute("SELECT id, played_at, mode, level, p1, p2, winner, log FROM games "   # games saved by the older version
+                           "WHERE user_id=? AND log IS NOT NULL", (uid,)):
+            try:
+                t = int(datetime.strptime(r["played_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() * 1000)
+                games.append({"id": "g%d" % r["id"], "t": t, "mode": r["mode"], "level": r["level"], "p1": r["p1"],
+                              "p2": r["p2"], "winner": r["winner"], "log": json.loads(r["log"])})
+            except (ValueError, TypeError):
+                pass
+        games.sort(key=lambda g: -g["t"])
+        return games[:MAX_GAMES]
+
     def a_history(self, req):
         """The saved games that can be replayed, newest first (the shape history.js uses: numeric t in ms, string id)."""
         user = self.current_user()
@@ -416,20 +433,8 @@ class Handler(BaseHTTPRequestHandler):
             row = c.execute("SELECT id FROM users WHERE username=?", (user,)).fetchone()
             if not row:
                 return self.fail(401, "Not logged in")
-            games = [{"id": r["gid"], "t": r["t"], "mode": r["mode"], "level": r["level"], "p1": r["p1"],
-                      "p2": r["p2"], "winner": r["winner"], "log": json.loads(r["log"])} for r in c.execute(
-                "SELECT gid, t, mode, level, p1, p2, winner, log FROM replays WHERE user_id=? "
-                "ORDER BY t DESC, id DESC LIMIT ?", (row["id"], MAX_GAMES))]
-            for r in c.execute("SELECT id, played_at, mode, level, p1, p2, winner, log FROM games "   # games saved by the older version
-                               "WHERE user_id=? AND log IS NOT NULL", (row["id"],)):
-                try:
-                    t = int(datetime.strptime(r["played_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() * 1000)
-                    games.append({"id": "g%d" % r["id"], "t": t, "mode": r["mode"], "level": r["level"], "p1": r["p1"],
-                                  "p2": r["p2"], "winner": r["winner"], "log": json.loads(r["log"])})
-                except (ValueError, TypeError):
-                    pass
-        games.sort(key=lambda g: -g["t"])
-        self.send_json(200, {"ok": True, "games": games[:MAX_GAMES]})
+            games = self.replays_of(c, row["id"])
+        self.send_json(200, {"ok": True, "games": games})
 
     def a_history_delete(self, req):
         """Delete one replay ({"id": "..."}) or all of them ({} or {"all": true}). Win/loss stats are never touched."""
@@ -473,6 +478,7 @@ class Handler(BaseHTTPRequestHandler):
                 rows = c.execute("SELECT result, moves, played_at, mode, level, p1, p2 FROM games "
                                  "WHERE user_id=? ORDER BY id DESC LIMIT 100", (u["id"],)).fetchall()
                 accounts.append({"username": u["username"], "created": u["created_at"],
+                                 "replays": self.replays_of(c, u["id"]),
                                  "games": [{"result": r["result"], "moves": r["moves"], "at": r["played_at"],
                                             "mode": r["mode"], "level": r["level"],
                                             "p1": r["p1"], "p2": r["p2"]} for r in rows]})
