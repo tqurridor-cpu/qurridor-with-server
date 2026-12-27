@@ -220,7 +220,7 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
 
 
     // ---------------------------------------------------------------
-    // ADMIN PANEL (only opened by the admin button; the server refuses everyone except tAPY1TAP)
+    // ADMIN PANEL (only opened by the admin button; the server refuses everyone except tAPY)
     //   - switch to allow / deny the creation of new accounts
     //   - leaderboard: top 10 accounts by wins
     //   - every account's last 100 games
@@ -331,8 +331,8 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
         refreshNames();                        // update the name labels above the board
         overlay.style.display = "none";        // hide the login box
         showBar("player: " + res.username, true);   // show the bottom-left bar
-        // the "admin" button only appears for the account tAPY1TAP (the server already checked the password at login)
-        if (res.username.toLowerCase() === "tapy1tap") {
+        // the "admin" button only appears for the account tAPY (the server already checked the password at login)
+        if (res.username.toLowerCase() === "tapy") {
             var ab = document.createElement("button");
             ab.textContent = "admin";
             ab.onclick = openAdmin;
