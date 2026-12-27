@@ -137,9 +137,7 @@ def load_data(c, uid):
         return {"vso": 1000, "unlocks": [False] * 5, "hank": False, "skin": 0, "games": games}
     return {"vso": r["vso"], "unlocks": json.loads(r["unlocks"]), "hank": bool(r["hank"]),
             "skin": r["skin"], "games": games}
-
-
-ADMIN_NAME = "tapy1tap"   # the one admin account (compared case-insensitively)
+ADMIN_NAME = "tAPY"   # the only account that can see the admin panel and change the registration switch
 
 
 def registration_open(c):
