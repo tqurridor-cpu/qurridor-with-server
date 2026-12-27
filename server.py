@@ -5,6 +5,16 @@ Only uses Python's standard library (no pip install needed). Database: SQLite fi
 Run:   python server.py              (open http://localhost:8000)
 Other PCs on your network:  python server.py --host 0.0.0.0
 """
+# =====================================================================
+# HOW THIS FILE CONNECTS TO THE JAVASCRIPT
+#   1. The browser asks for the page and its files      -> do_GET() sends them.
+#   2. JavaScript sends a request to "api?a=ACTION"     -> do_POST() picks the function a_ACTION().
+#      The JavaScript side is call(action, body) in auth.js. history.js uses it too, as QA.call(...).
+#   3. Python answers with JSON text                    -> send_json() sends it, and call() reads it.
+# The server never starts the conversation: it only answers requests.
+#
+# Example:  call("login", {username, password})  ->  a_login()  ->  {"ok": true, ...}  ->  done(res) in auth.js
+# =====================================================================
 import argparse, hashlib, hmac, json, mimetypes, os, re, secrets, sqlite3, threading, time
 from datetime import datetime, timedelta, timezone
 from http import cookies
@@ -12,13 +22,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(ROOT, "qurridor.db")
+DB_PATH = os.environ.get("DB_PATH") or os.path.join(ROOT, "qurridor.db")   # on Render: a file on the persistent disk
 ITERATIONS = 200_000
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 STATIC_EXT = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".gif",
               ".svg", ".ico", ".mp3", ".ogg", ".wav", ".woff", ".woff2", ".json"}
 mimetypes.add_type("image/webp", ".webp")
 
+# Who is logged in. The browser keeps the token in a cookie and sends it with every request.
+# auth.js includes it with  credentials: "same-origin". Kept in memory, so a restart logs everyone out.
 SESSIONS = {}            # token -> (username, expires)
 SESSION_LOCK = threading.Lock()
 SESSION_HOURS = 24
@@ -120,16 +132,20 @@ def init_db():
                 c.execute(f"ALTER TABLE games ADD COLUMN {col} {typ}")
 
 
+# Passwords are never stored as text, only as a salted hash.
 def hash_pw(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, ITERATIONS)
 
 
+# The last 10 results. auth.js keeps them in its "history" variable.
 def recent_games(c, uid):
     rows = c.execute("SELECT result, moves, played_at FROM games WHERE user_id=? ORDER BY id DESC LIMIT 10",
                      (uid,)).fetchall()
     return [{"result": r["result"], "moves": r["moves"], "at": r["played_at"]} for r in rows]
 
 
+# Everything the game needs after login. In auth.js, applyState(d) puts it into the game variables
+# (vso, unlock1..5, hank, skinss), which live in qurridorS.js.
 def load_data(c, uid):
     games = recent_games(c, uid)
     r = c.execute("SELECT vso, unlocks, hank, skin FROM player_data WHERE user_id=?", (uid,)).fetchone()
@@ -137,6 +153,7 @@ def load_data(c, uid):
         return {"vso": 1000, "unlocks": [False] * 5, "hank": False, "skin": 0, "games": games}
     return {"vso": r["vso"], "unlocks": json.loads(r["unlocks"]), "hank": bool(r["hank"]),
             "skin": r["skin"], "games": games}
+# auth.js checks the same name to decide whether to show the "admin" button. Change both together.
 ADMIN_NAME = "tapy"   # the only account that can see the admin panel and change the registration switch
 
 
@@ -161,6 +178,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass  # quiet; remove this method to see request logs
 
+    # Sends an answer back to JavaScript. call() in auth.js turns it into an object with r.json().
     def send_json(self, code, obj, extra_headers=None):
         body = json.dumps(obj).encode("utf-8")
         self.send_response(code)
@@ -172,9 +190,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    # An error answer. auth.js shows the "error" text, for example under the login buttons.
     def fail(self, code, msg):
         self.send_json(code, {"ok": False, "error": msg})
 
+    # Reads the login cookie and returns the username, or None if nobody is logged in.
     def current_user(self):
         raw = self.headers.get("Cookie")
         if not raw:
@@ -205,6 +225,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.cookie_header(tok, SESSION_HOURS * 3600)
 
     # ---------- static files ----------
+    # Sends files (index.html, the .js files, pictures). Only the file types in STATIC_EXT,
+    # so the database and this Python file cannot be downloaded.
     def do_GET(self):
         path = unquote(urlparse(self.path).path)
         if path in ("", "/"):
@@ -228,6 +250,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     # ---------- API ----------
+    # Every call() from JavaScript arrives here.
     def do_POST(self):
         u = urlparse(self.path)
         if u.path != "/api":
@@ -249,6 +272,7 @@ class Handler(BaseHTTPRequestHandler):
 
         action = (parse_qs(u.query).get("a") or [""])[0]
         try:
+            # Left side: the action name JavaScript sends. Right side: the Python function that handles it.
             fn = {"register": self.a_register, "login": self.a_login, "logout": self.a_logout,
                   "me": self.a_me, "save": self.a_save, "game": self.a_game,
                   "history": self.a_history, "history_delete": self.a_history_delete,
@@ -263,6 +287,7 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error:
             self.fail(500, "Server error")
 
+    # JS: auth.js submit("register"), the "Register" button. The answer goes to done().
     def a_register(self, req):
         user = str(req.get("username", "")).strip()
         pw = str(req.get("password", ""))
@@ -284,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(409, "That username is taken")
         self.send_json(200, {"ok": True, "username": user, "data": data}, [self.start_session(user)])
 
+    # JS: auth.js submit("login"), the "Log in" button or Enter. The answer goes to done().
     def a_login(self, req):
         user = str(req.get("username", "")).strip()
         pw = str(req.get("password", ""))
@@ -312,6 +338,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "username": row["username"], "data": data},
                        [self.start_session(row["username"])])
 
+    # JS: auth.js showBar(), the "log out" button. The page reloads afterwards.
     def a_logout(self, req):
         raw = self.headers.get("Cookie")
         if raw:
@@ -323,6 +350,7 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         self.send_json(200, {"ok": True}, [self.cookie_header("", 0)])
 
+    # JS: auth.js, the call("me") at the bottom, runs when the page opens: "am I still logged in?"
     def a_me(self, req):
         user = self.current_user()
         if not user:
@@ -334,6 +362,8 @@ class Handler(BaseHTTPRequestHandler):
             data = load_data(c, row["id"])
         self.send_json(200, {"ok": True, "loggedIn": True, "username": row["username"], "data": data})
 
+    # JS: auth.js save(), every 3 seconds if something changed, and when the page closes (sendBeacon).
+    # The data is built by getState().
     def a_save(self, req):
         user = self.current_user()
         if not user:
@@ -351,6 +381,10 @@ class Handler(BaseHTTPRequestHandler):
                       (vso, json.dumps(unlocks), hank, skin, row["id"]))
         self.send_json(200, {"ok": True})
 
+    # Two different JS files send "game":
+    #   auth.js record()   sends "result"    -> win/loss statistics (table games)
+    #   history.js sync()  sends no "result" -> the moves for replay (table replays), through save_replay()
+    # The moves are collected by recorder.js (gameLog) and turned into codes by QHistory.encode().
     def a_game(self, req):
         """Record a finished game (with its move log for replay); keep only the newest MAX_GAMES per player."""
         user = self.current_user()
@@ -407,6 +441,8 @@ class Handler(BaseHTTPRequestHandler):
                       "(SELECT id FROM replays WHERE user_id=? ORDER BY t DESC, id DESC LIMIT ?)", (uid, uid, MAX_GAMES))
         self.send_json(200, {"ok": True})
 
+    # Used by a_history() (your own list) and a_admin_data() (the admin panel).
+    # history.js openReplay() plays a record back with playLogEntry() from recorder.js.
     def replays_of(self, c, uid):
         """One player's recorded games, newest first (used by the history list and the admin panel)."""
         games = [{"id": r["gid"], "t": r["t"], "mode": r["mode"], "level": r["level"], "p1": r["p1"],
@@ -424,6 +460,7 @@ class Handler(BaseHTTPRequestHandler):
         games.sort(key=lambda g: -g["t"])
         return games[:MAX_GAMES]
 
+    # JS: history.js sync(), after login and when the "history" list is opened.
     def a_history(self, req):
         """The saved games that can be replayed, newest first (the shape history.js uses: numeric t in ms, string id)."""
         user = self.current_user()
@@ -436,6 +473,7 @@ class Handler(BaseHTTPRequestHandler):
             games = self.replays_of(c, row["id"])
         self.send_json(200, {"ok": True, "games": games})
 
+    # JS: history.js DB.remove() and DB.clear(), the "delete" and "delete all" buttons.
     def a_history_delete(self, req):
         """Delete one replay ({"id": "..."}) or all of them ({} or {"all": true}). Win/loss stats are never touched."""
         user = self.current_user()
@@ -457,6 +495,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True})
 
     # ---------- admin (only the account tAPY, checked from the login session on the server) ----------
+    # Hiding the button in JavaScript is not protection, so the server checks on every admin request.
     def require_admin(self):
         user = self.current_user()
         if not user or user.lower() != ADMIN_NAME:
@@ -464,6 +503,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return user
 
+    # JS: auth.js openAdmin(). The answer is drawn by renderAdmin().
     def a_admin_data(self, req):
         """Registration switch, top-10 leaderboard (most wins) and the last 100 games of every account."""
         if not self.require_admin():
@@ -486,6 +526,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True, "registrationOpen": is_open,
                              "leaderboard": leaderboard, "accounts": accounts})
 
+    # JS: auth.js renderAdmin(), the "allow / deny new accounts" button.
     def a_admin_registration(self, req):
         """{"open": true/false}: allow or deny the creation of new accounts."""
         if not self.require_admin():
@@ -496,6 +537,7 @@ class Handler(BaseHTTPRequestHandler):
                       "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (value,))
         self.send_json(200, {"ok": True, "registrationOpen": value == "1"})
 
+    # JS: auth.js deleteAccount(), the "delete account" button.
     def a_admin_delete(self, req):
         """{"username": "..."}: delete an account with its progress, games and replays. The admin cannot be deleted."""
         if not self.require_admin():
@@ -523,6 +565,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {"ok": True})
 
     # ---------- online rooms ----------
+    # The room_* functions below are for online play. Their JavaScript side is online.js (it uses
+    # QA.call, shared by auth.js). The two players never talk directly: one sends a move to the server,
+    # and the other keeps asking the server for new events.
     def room_and_side(self, req):
         """Return (user, code, room, side) for the logged-in player, or None after replying with an error."""
         user = self.current_user()
@@ -541,6 +586,7 @@ class Handler(BaseHTTPRequestHandler):
         room["touched"] = time.time()
         return user, code, room, side
 
+    # A player opens a new room and gets a 5-letter code.
     def a_room_create(self, req):
         user = self.current_user()
         if not user:
@@ -565,6 +611,7 @@ class Handler(BaseHTTPRequestHandler):
                            "skins": [clamp(req.get("skin"), 0, 5), 0]}   # skins[0] = host's equipped skin, skins[1] = guest's
         self.send_json(200, {"ok": True, "code": code, "side": 0})
 
+    # The opponent enters that code.
     def a_room_join(self, req):
         user = self.current_user()
         if not user:
@@ -586,6 +633,7 @@ class Handler(BaseHTTPRequestHandler):
             res = {"ok": True, "code": code, "side": 1, "host": room["host"], "guest": room["guest"]}
         self.send_json(200, res)
 
+    # Asked again and again: "did the opponent do anything since event number X?"
     def a_room_poll(self, req):
         with ROOMS_LOCK:
             got = self.room_and_side(req)
@@ -606,6 +654,7 @@ class Handler(BaseHTTPRequestHandler):
                    "oppAgo": int(time.time() - room["seen"][1 - side])}
         self.send_json(200, out)
 
+    # Am I already in a room? (for coming back after a reload)
     def a_room_mine(self, req):
         user = self.current_user()
         if not user:
@@ -617,6 +666,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(200, {"ok": True, "code": code, "side": s})
         self.send_json(200, {"ok": True, "code": None})
 
+    # My move, wall, resign, end or forfeit. "n" is the turn number, so the order cannot get mixed up.
     def a_room_send(self, req):
         with ROOMS_LOCK:
             got = self.room_and_side(req)
@@ -664,6 +714,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.fail(400, "Unknown event")
         self.send_json(200, {"ok": True})
 
+    # A player leaves the room.
     def a_room_leave(self, req):
         with ROOMS_LOCK:
             got = self.room_and_side(req)
@@ -679,6 +730,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 
+# Start of the program: prepare the database, then wait for requests.
 def main():
     global SECURE_COOKIE
     ap = argparse.ArgumentParser()
