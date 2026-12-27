@@ -730,6 +730,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128   # how many new connections may wait their turn (the default, 5, drops players when many arrive at once)
+
+
 # Start of the program: prepare the database, then wait for requests.
 def main():
     global SECURE_COOKIE
@@ -740,7 +744,7 @@ def main():
     a = ap.parse_args()
     SECURE_COOKIE = a.https
     init_db()
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
+    srv = Server((a.host, a.port), Handler)
     print(f"Qurridor running at http://{a.host}:{a.port}/  (Ctrl+C to stop)")
     try:
         srv.serve_forever()
