@@ -109,8 +109,10 @@
     // ---------------------------------------------------------------
 
     // record(result): tell the server "this game was a win/loss", and refresh the list
-    function record(result) {
-        call("game", { result: result, moves: tor }).then(function (res) {   // tor = number of turns played
+    function record(result, winner) {
+        var mode = (window.QO && QO.active) ? "online" : iscomputerplaying ? "computer" : "2 players";
+        call("game", { result: result, moves: tor, mode: mode, winner: winner,
+                       level: mode === "computer" ? aiDepth : 0, p1: p1Name(), p2: p2Name() }).then(function (res) {   // tor = number of turns played
             if (res.ok) { history = res.games; renderHistory(); }            // server sends back the newest 10
         });
     }
@@ -121,8 +123,8 @@
         if (!loggedIn) return;                   // only logged-in players get history
         // In an online match the guest plays the engine's "player 2", so wins are flipped for them
         var guestSide = (window.QO && QO.active && QO.side === 1) || iPlayP2();        
-if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win"); }       // player 1 side won
-        else if (winb > baseB) { baseA = wina; baseB = winb; record(guestSide ? "win" : "loss"); }  // player 2 side won
+if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win", 1); }       // player 1 side won
+        else if (winb > baseB) { baseA = wina; baseB = winb; record(guestSide ? "win" : "loss", 2); }  // player 2 side won
     }, 300);
 
 
@@ -261,6 +263,19 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
         return t;
     }
 
+    // the name shown for a game's mode. Older records were saved without player names, so their mode is unknown.
+    function modeName(g) {
+        if (!g.p1 && !g.p2) return "not recorded";
+        return g.mode === "computer" ? "VS computer" : g.mode === "online" ? "online" : "offline";
+    }
+
+    function deleteAccount(name) {
+        if (!confirm("Delete the account " + name + "? Its progress and games are removed for good.")) return;
+        call("admin_delete", { username: name }).then(function (r) {
+            if (r.ok) openAdmin(); else alert(r.error || "Failed");
+        });
+    }
+
     function openAdmin() {
         adminBox.style.display = "block";
         adminBox.textContent = "Loading...";
@@ -306,8 +321,13 @@ if (wina > baseA) { baseA = wina; baseB = winb; record(guestSide ? "loss" : "win
             else box.appendChild(aTable(["result", "turns", "played", "mode", "players"],
                 a.games.map(function (g) {
                     return [{ text: g.result.toUpperCase(), cls: g.result === "win" ? "w" : "l" }, g.moves,
-                            new Date(g.at).toLocaleString(), g.mode || "", (g.p1 || "") + (g.p2 ? " vs " + g.p2 : "")];
+                            new Date(g.at).toLocaleString(), modeName(g), g.p1 || g.p2 ? g.p1 + " vs " + g.p2 : "not recorded"];
                 })));
+            if (a.username.toLowerCase() !== "tapy") {   // the admin account cannot be deleted
+                var rm = aEl("button", "delete account");
+                rm.onclick = function () { deleteAccount(a.username); };
+                det.appendChild(rm);
+            }
             det.appendChild(box);
             adminBox.appendChild(det);
         });
