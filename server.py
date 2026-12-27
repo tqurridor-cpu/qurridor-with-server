@@ -252,7 +252,8 @@ class Handler(BaseHTTPRequestHandler):
             fn = {"register": self.a_register, "login": self.a_login, "logout": self.a_logout,
                   "me": self.a_me, "save": self.a_save, "game": self.a_game,
                   "history": self.a_history, "history_delete": self.a_history_delete,
-                  "admin_data": self.a_admin_data, "admin_registration": self.a_admin_registration,
+                  "admin_data": self.a_admin_data, "admin_delete": self.a_admin_delete,
+                  "admin_registration": self.a_admin_registration,
                   "room_create": self.a_room_create, "room_join": self.a_room_join,
                   "room_poll": self.a_room_poll, "room_mine": self.a_room_mine,
                   "room_send": self.a_room_send, "room_leave": self.a_room_leave}.get(action)
@@ -488,6 +489,32 @@ class Handler(BaseHTTPRequestHandler):
             c.execute("INSERT INTO settings(key, value) VALUES('registration_open', ?) "
                       "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (value,))
         self.send_json(200, {"ok": True, "registrationOpen": value == "1"})
+
+    def a_admin_delete(self, req):
+        """{"username": "..."}: delete an account with its progress, games and replays. The admin cannot be deleted."""
+        if not self.require_admin():
+            return
+        name = str(req.get("username", ""))
+        if name.lower() == ADMIN_NAME:
+            return self.fail(400, "The admin account cannot be deleted")
+        with db() as c:   # the other tables are cleared by ON DELETE CASCADE
+            found = c.execute("DELETE FROM users WHERE username=?", (name,)).rowcount
+        if not found:
+            return self.fail(404, "No such account")
+        with SESSION_LOCK:   # log the deleted player out everywhere
+            for tok in [t for t, s in SESSIONS.items() if s[0].lower() == name.lower()]:
+                del SESSIONS[tok]
+        with ROOMS_LOCK:     # and end any online room they are in
+            for code, r in list(ROOMS.items()):
+                side = side_of(r, name)
+                if side is None or r["over"]:
+                    continue
+                if r["guest"] is None:
+                    del ROOMS[code]
+                else:
+                    r["over"] = True
+                    add_event(r, side, "left")
+        self.send_json(200, {"ok": True})
 
     # ---------- online rooms ----------
     def room_and_side(self, req):
